@@ -14,17 +14,17 @@ Run `.\.venv\Scripts\python.exe -m pytest -q` after changes. Preserve existing t
 
 ## Incremental development and automatic Git workflow
 
-Organize development into phases with small, meaningful, independently testable milestones within each phase. Commit and push each completed milestone without waiting for the entire phase. Examples include a feature or component, gameplay mechanic, bug fix, AI improvement, meaningful tests, performance improvement, functional refactor or relevant documentation update.
+Divide each phase into logical, independently testable implementation steps. Commit and push each meaningful completed step at a natural checkpoint. Keep related changes together and use separate commits for unrelated work.
 
 At the beginning of each development task, check Git status, the current branch and origin. Fetch the latest remote changes and check for conflicts before modifying files. Stop and inform the user if authentication, merge conflicts or destructive operations require intervention.
 
-Before every commit, review the modified files, run relevant automated tests, verify the implementation works and check for sensitive information and unnecessary files. Fix failing tests before committing. Stage only relevant project files and use a descriptive conventional message with feat:, fix:, docs:, test:, refactor:, perf: or chore:.
+Before each commit, review the modified files, run relevant tests and confirm the implementation works. Check for sensitive information and unnecessary files. Fix test failures before committing. Stage only relevant files and use a descriptive conventional message with feat:, fix:, docs:, test:, refactor:, perf: or chore:.
 
-Automatically push each successful commit to this repository. The user has standing approval for routine commits and pushes to main. Use the configured author identity and accurate timestamps. Verify that commits reach the default branch.
+Automatically push successful commits to main under the user's standing approval for routine Git operations. Use the configured author identity and accurate timestamps. Verify that commits reach the default branch.
 
-Commit frequency follows genuine development progress without a fixed daily quota. Avoid empty commits, trivial formatting for contributions, artificial splitting of tightly related changes, incomplete implementations and repeated insignificant documentation changes. Never force push, rewrite history, backdate commits or fabricate activity.
+There is no minimum or maximum daily commit count. Code quality and genuine development progress determine commit frequency. Never create empty, artificial, incomplete or unnecessary commits, split tightly related work, or make trivial changes for contribution counts. Never force push, rewrite history, backdate commits or fabricate activity.
 
-At the end of each phase, run the complete test suite and report all commits, commit URLs, test results and push statuses. Apply this workflow to future development tasks and Codex chats in this repository. Start a new development phase only when requested.
+Stop and inform the user if test failures remain unresolved. At the end of each development task, report commits and push statuses. At the end of each phase, run the complete test suite and report all commits, commit URLs, test results and push statuses. This policy applies to future development sessions and Codex chats in this repository. Start a new phase only when requested.
 
 ## Repository exclusions
 
