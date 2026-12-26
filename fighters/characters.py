@@ -12,11 +12,19 @@ class FighterSpec:
     accent: tuple[int, int, int]
     health: int = 100
     mobility: str = "Balanced"
+    speed_scale: float = 1.0
+    light_speed: float = 1.0
+    heavy_scale: float = 1.0
+    impact_scale: float = 1.0
+    recovery_scale: float = 1.0
 
 
 FIGHTERS = (
-    FighterSpec("NEON", "A cybernetic martial artist with a light, agile silhouette.", CYAN),
-    FighterSpec("VORTEX", "An armored street fighter with a powerful silhouette.", PINK),
+    FighterSpec("NEON", "A cybernetic striker with fast light attacks and cyan energy.", CYAN,
+                mobility="Agile", speed_scale=1.04, light_speed=.9, heavy_scale=.95),
+    FighterSpec("VORTEX", "An augmented brawler with powerful kicks and magenta energy.", PINK,
+                mobility="Steady", speed_scale=.96, heavy_scale=1.05, impact_scale=1.15,
+                recovery_scale=1.08),
 )
 
 

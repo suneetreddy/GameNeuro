@@ -1,39 +1,146 @@
-"""Arena session state, independent of rendering."""
-import math
+"""Fixed-step match simulation. Rendering and input are optional."""
+from dataclasses import dataclass, replace
+from enum import Enum
+
+from ai.opponent import Command, Observation, RuleOpponent
 from fighters.characters import FIGHTERS
 from fighters.physics import Fighter, resolve_pair
+from game.combat import Action, Combat, CombatPhase, resolve_hits
 
 LEFT_BOUND = 90
 RIGHT_BOUND = 1190
 FLOOR_Y = 560
 ROUND_SECONDS = 60.0
+STEP = 1 / 120
+
+
+class MatchPhase(str, Enum):
+    COUNTDOWN = "countdown"
+    FIGHT = "fight"
+    RESULT = "result"
+    FINISHED = "finished"
+
+
+@dataclass
+class Statistics:
+    dealt: float = 0
+    received: float = 0
+    attacks: int = 0
+    blocks: int = 0
+    dodges: int = 0
 
 
 class Match:
-    def __init__(self, selected=0):
+    def __init__(self, selected=0, difficulty="Normal", seed=0, ai_enabled=False, intro=False):
+        self.difficulty, self.seed = difficulty, seed
+        self.ai_enabled, self.intro = ai_enabled, intro
         self.reset(selected)
+
+    @property
+    def fighters(self):
+        return self.player, self.opponent
 
     def reset(self, selected):
         self.selected = selected
-        self.player = Fighter(340, FIGHTERS[selected])
-        self.opponent = Fighter(940, FIGHTERS[1-selected], facing=-1)
-        self.remaining = ROUND_SECONDS
+        self.wins = [0, 0]
+        self.stats = [Statistics(), Statistics()]
+        self.elapsed = self.accumulator = 0.0
         self.round_number = 1
-        self.elapsed = 0.0
+        self.winner = self.round_winner = None
+        self.events = []
+        self.event_age = 0.0
+        self.ai = RuleOpponent(self.difficulty, self.seed)
+        self.start_round()
 
-    def update(self, dt, direction=0, jump=False, crouch=False):
+    def start_round(self):
+        self.player = Fighter(340, FIGHTERS[self.selected])
+        self.opponent = Fighter(940, FIGHTERS[1-self.selected], facing=-1)
+        for fighter in self.fighters:
+            fighter.movement = replace(fighter.movement, speed=fighter.movement.speed * fighter.spec.speed_scale)
+        self.combatants = [Combat(), Combat()]
+        self.remaining = ROUND_SECONDS
+        self.phase = MatchPhase.COUNTDOWN if self.intro else MatchPhase.FIGHT
+        self.phase_left = 3.0 if self.intro else 0
+        self.ai = RuleOpponent(self.difficulty, self.seed + self.round_number - 1)
+
+    def observation(self, index):
+        a, b = self.fighters[index], self.fighters[1-index]
+        combat, enemy = self.combatants[index], self.combatants[1-index]
+        return Observation(abs(a.x-b.x), 1 if b.x > a.x else -1, a.health,
+                           a.stamina, enemy.phase, combat.phase,
+                           frozenset(action for action in Action if action != Action.NONE and combat.available(a, action)), a.x)
+
+    def end_round(self):
+        a, b = self.fighters
+        self.round_winner = 0 if a.health > b.health else 1 if b.health > a.health else None
+        if self.round_winner is not None:
+            self.wins[self.round_winner] += 1
+        self.phase = MatchPhase.RESULT
+        self.phase_left = 2.5
+        if max(self.wins) >= 2:
+            self.winner = self.wins.index(2)
+
+    def step(self, dt, command):
+        if self.phase == MatchPhase.FINISHED:
+            return
+        if self.phase == MatchPhase.COUNTDOWN:
+            self.phase_left -= dt
+            if self.phase_left <= 1e-8:
+                self.phase = MatchPhase.FIGHT
+            return
+        if self.phase == MatchPhase.RESULT:
+            self.phase_left -= dt
+            if self.phase_left <= 1e-8:
+                if self.winner is not None:
+                    self.phase = MatchPhase.FINISHED
+                else:
+                    self.round_number += 1
+                    self.start_round()
+            return
+        self.elapsed += dt
+        self.remaining = max(0, self.remaining-dt)
+        self.event_age += dt
+        if self.event_age > .45:
+            self.events.clear()
+        other = self.ai.update(dt, self.observation(1)) if self.ai_enabled else Command()
+        commands = (command, other)
+        for fighter, combat, cmd in zip(self.fighters, self.combatants, commands):
+            combat.tick(fighter, dt, cmd.action == Action.BLOCK)
+            if cmd.action != Action.NONE:
+                before = combat.phase
+                if combat.request(fighter, cmd.action) and before != combat.phase:
+                    if cmd.action == Action.DODGE:
+                        self.stats[0 if fighter is self.player else 1].dodges += 1
+            locked = combat.phase != CombatPhase.READY
+            direction = 0 if locked else cmd.direction
+            fighter.update(dt, direction, cmd.jump and not locked, cmd.crouch and not locked)
+            if combat.phase == CombatPhase.DODGE:
+                fighter.x -= fighter.facing * 370 * dt
+            fighter.x += combat.push * dt
+            combat.push *= max(0, 1-10*dt)
+        resolve_pair(*self.fighters, LEFT_BOUND, RIGHT_BOUND)
+        self.player.face(self.opponent)
+        self.opponent.face(self.player)
+        events = resolve_hits(self.fighters, self.combatants)
+        if events:
+            self.events, self.event_age = events, 0
+        for event in events:
+            self.stats[event.attacker].dealt += event.damage
+            self.stats[event.defender].received += event.damage
+            if event.kind == "hit":
+                self.stats[event.attacker].attacks += 1
+            else:
+                self.stats[event.defender].blocks += 1
+        if min(f.health for f in self.fighters) <= 0 or self.remaining <= 1e-8:
+            self.remaining = max(0, self.remaining) if self.remaining > 1e-8 else 0
+            self.end_round()
+
+    def update(self, dt, direction=0, jump=False, crouch=False, action=Action.NONE):
         if dt <= 0:
             return
-        self.remaining = max(0.0, self.remaining - dt)
-        self.elapsed += dt
-        # Small integration steps keep collision and jumping consistent at low FPS.
-        steps = max(1, math.ceil(dt / (1/120)))
-        step = dt / steps
-        for i in range(steps):
-            self.player.face(self.opponent)
-            self.opponent.face(self.player)
-            self.player.update(step, direction, jump and i == 0, crouch)
-            self.opponent.update(step)
-            resolve_pair(self.player, self.opponent, LEFT_BOUND, RIGHT_BOUND)
-            self.player.face(self.opponent)
-            self.opponent.face(self.player)
+        self.accumulator += dt
+        command = Command(direction, jump, crouch, action)
+        while self.accumulator + 1e-10 >= STEP:
+            self.step(STEP, command)
+            self.accumulator -= STEP
+            command = Command(direction, False, crouch, action)
