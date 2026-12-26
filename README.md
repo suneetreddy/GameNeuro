@@ -2,52 +2,69 @@
 
 **Fight. Learn. Adapt. Evolve.**
 
-GameNeuro is a single-player, side-view 2D cyberpunk fighting game built with Python and Pygame. Phase 1 provides the game foundation and a movement sandbox in the Neon District rooftop arena.
+GameNeuro is a single-player, side-view 2D fighting game built with Python and Pygame. Version 0.2.0 adds combat, a rule-based opponent and a complete match flow in the Neon District arena.
 
-## Features
+## Installation and launch
 
-- Animated menus, fighter selection and original procedural character art
-- NEON and VORTEX with balanced movement attributes
-- Frame-independent movement, jumping, gravity, crouching and body collision
-- Articulated idle, walk, jump, fall, crouch and landing animations
-- Layered city scenery, animated signage, floor lighting and fighter shadows
-- HUD with portraits, health, stamina, round number and a 60-second countdown
-- Pause, resume, restart, main menu, fullscreen, FPS and scanline settings
-- Resizable window with a 1280×720 logical canvas and a 60 FPS target
-
-The opponent remains idle and faces the player. Health and stamina stay at 100. The timer stops at zero and no winner is declared. Combat, opponent decision-making, learning and analytics are future work. Settings apply for the current session.
-
-## Installation
-
-Use Python 3.12 on Windows. If the existing virtual environment works, use it without reinstalling dependencies. For a fresh environment only, run
+On Windows, install Python 3.12 and run these commands from the project directory for a fresh environment.
 
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-```
-
-## Launch
-
-From the project directory, run
-
-```powershell
 .\.venv\Scripts\python.exe main.py
 ```
+
+For an existing environment, use the final command to launch.
 
 ## Controls
 
 | Input | Action |
 | --- | --- |
-| A / Left | Move left |
-| D / Right | Move right |
+| A / Left, D / Right | Move |
 | W / Up | Jump |
-| S / Down | Crouch while grounded |
+| S / Down | Crouch |
+| J | Light punch |
+| K | Heavy kick |
+| L (hold) | Block |
+| Space | Dodge |
+| U | Special attack |
 | Esc | Pause or return |
-| Enter | Start selection or confirm |
-| Left / Right on selection | Change fighter |
-| Mouse | Select interface buttons |
+| F3 | Toggle AI and collision debug overlay |
+| Enter | Confirm selection |
+| Mouse | Select buttons |
 
-Crouching holds the fighter in place. Jumping requires a new key press while grounded.
+Choose a fighter and cycle the AI difficulty on the selection screen. Holding an attack repeats it when its cooldown and stamina allow. Blocking drains stamina and reduces damage. Dodging costs stamina and has a brief invulnerability window.
+
+## Fighters and match rules
+
+- NEON moves slightly faster and has a faster light attack and a cyan special.
+- VORTEX has stronger heavy attacks, greater knockback, slightly slower movement and longer recovery. Its special uses magenta energy.
+- Both begin each round with 100 health and 100 stamina. Stamina regenerates after a delay.
+- The first fighter to win two rounds wins the match. Each round lasts 60 seconds. A knockout wins the round. At timeout, higher health wins. Equal health or simultaneous knockout draws the round without awarding a win.
+- Results show the score, elapsed match time, damage, successful hits, blocks and dodges. Rematch, Change Fighter and Main Menu are available.
+
+## Opponent difficulty
+
+Easy uses slower reactions and fewer defensive and special actions. Normal balances spacing, attacks and defense. Hard reacts faster and manages distance and stamina more carefully. All levels use the same combat rules as the player. Decisions use delayed observations and a seedable random generator.
+
+## Architecture
+
+```text
+game/combat.py       Attack definitions, combat phases, collision and events
+game/match.py        Fixed-step simulation, rounds, statistics and observations
+game/engine.py       Input, navigation and Pygame loop
+game/arena_scene.py  Arena presentation and combat effects
+game/audio.py        Original synthesized sound effects
+fighters/            Fighter attributes, movement and procedural art
+ai/opponent.py       Rule-based finite-state controller and difficulty settings
+arenas/              Procedural city scenery
+ui/                  Widgets and live HUD
+tests/               Headless simulation and interface tests
+training/            Reserved for Phase 3
+analytics/           Reserved for later player analysis
+```
+
+The simulation advances at 120 fixed steps per second. Use `Match(ai_enabled=True, difficulty="Normal", seed=0)` for a headless match with the rule-based opponent. `Match.observation(index)` returns a controller observation. `Match.update` accepts movement, jump, crouch and a discrete `Action` from `game.combat`. Without `ai_enabled`, the opponent stays idle for controlled tests.
 
 ## Testing
 
@@ -55,23 +72,10 @@ Crouching holds the fighter in place. Jumping requires a new key press while gro
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Tests use headless SDL where no display driver is specified.
+Tests use SDL's dummy drivers for headless execution. For a manual check, play both fighters at each difficulty, try every combat action, watch stamina and cooldowns, pause and resume, then finish or rematch a match. Toggle F3 to inspect boxes and AI decisions.
 
-## Architecture
+## Known limitations
 
-```text
-game/        Engine, configuration, navigation and match state
-fighters/    Character definitions, movement and articulated rendering
-arenas/      Procedural city and rooftop scenery
-ui/          Interface widgets and HUD
-ai/          Reserved for future opponent logic
-training/    Reserved for future learning workflows
-analytics/   Reserved for future player analysis
-assets/      Procedural asset documentation
-tests/       Automated tests
-main.py      Entry point
-```
+Graphics and sound are procedural. Audio is optional and the game continues if the mixer cannot initialize. Settings and match statistics live in memory for the current session. Draws can extend a match beyond three rounds. Q-learning, adaptive machine learning and persistent player analytics are future work.
 
-## Development status
-
-Phase 0 and Phase 1 are complete. Phase 2 will introduce combat mechanics and traditional AI. Later phases cover Q-learning, adaptation, analytics and publication. See ROADMAP.md.
+See [ROADMAP.md](ROADMAP.md) for the phase plan.

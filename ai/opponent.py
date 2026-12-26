@@ -68,7 +68,8 @@ class RuleOpponent:
         if obs.phase not in (CombatPhase.READY, CombatPhase.BLOCK):
             return AIState.RECOVER, Command()
         threat = obs.enemy_phase in (CombatPhase.STARTUP, CombatPhase.ACTIVE)
-        if threat and obs.distance < 155 and self.rng.random() < r.defense:
+        defense_chance = min(.95, r.defense + (.12 if obs.health < 30 else 0))
+        if threat and obs.distance < 155 and self.rng.random() < defense_chance:
             if Action.DODGE in obs.available and self.rng.random() < .3:
                 return AIState.DODGE, Command(action=Action.DODGE)
             if Action.BLOCK in obs.available:
@@ -76,9 +77,10 @@ class RuleOpponent:
         if obs.stamina < 18:
             direction = -obs.toward if obs.distance < 140 and 160 < obs.x < 1120 else 0
             return AIState.RECOVER, Command(direction)
-        if obs.distance > 125:
+        if obs.distance > r.preferred_range + 30:
             return AIState.APPROACH, Command(obs.toward)
-        if obs.distance < 65 and obs.stamina < 40 and 160 < obs.x < 1120:
+        retreating = obs.stamina < 40 or (obs.health < 30 and obs.stamina < 55)
+        if obs.distance < r.preferred_range - 30 and retreating and 160 < obs.x < 1120:
             return AIState.RETREAT, Command(-obs.toward)
         if Action.SPECIAL in obs.available and self.rng.random() < r.special:
             return AIState.ATTACK, Command(action=Action.SPECIAL)

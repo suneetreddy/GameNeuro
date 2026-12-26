@@ -11,6 +11,14 @@ class Motion(Enum):
     FALL = auto()
     CROUCH = auto()
     LAND = auto()
+    PUNCH = auto()
+    KICK = auto()
+    BLOCK = auto()
+    DODGE = auto()
+    SPECIAL = auto()
+    HURT = auto()
+    KNOCKOUT = auto()
+    VICTORY = auto()
 
 
 @dataclass(frozen=True)
@@ -92,13 +100,15 @@ def resolve_pair(left_fighter, right_fighter, left_bound, right_bound):
     a, b = left_fighter, right_fighter
     a.clamp(left_bound, right_bound)
     b.clamp(left_bound, right_bound)
+    if a.x > b.x:
+        a, b = b, a
     if a.elevation >= b.elevation + b.height or b.elevation >= a.elevation + a.height:
         return
     distance = a.movement.half_width + b.movement.half_width
     overlap = distance - (b.x - a.x)
     if overlap <= 0:
         return
-    # The opponent is stationary in Phase 1. Push the player back first.
+    # Resolve overlap without allowing either body outside the arena.
     a.x = b.x - distance
     if a.x < left_bound + a.movement.half_width:
         a.x = left_bound + a.movement.half_width

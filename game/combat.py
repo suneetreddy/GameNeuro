@@ -193,6 +193,7 @@ def resolve_hits(fighters, combatants):
     events = []
     for i, j, attack, damage, blocked, facing, impact in hits:
         target, defense = fighters[j], combatants[j]
+        previous_health = target.health
         if blocked:
             target.stamina = max(0, target.stamina - BLOCK_COST)
             defense.regen_delay = REGEN_DELAY
@@ -202,5 +203,6 @@ def resolve_hits(fighters, combatants):
                 defense.receive(target, 0, 0, 0)
         else:
             defense.receive(target, damage, attack.stun, facing * attack.knockback * impact)
-        events.append(CombatEvent("block" if blocked else "hit", i, j, damage))
+        actual_damage = min(damage, previous_health)
+        events.append(CombatEvent("block" if blocked else "hit", i, j, actual_damage))
     return events

@@ -9,6 +9,7 @@ class State(Enum):
     SETTINGS = auto()
     HELP = auto()
     PAUSE = auto()
+    RESULTS = auto()
 
 
 class Navigation:

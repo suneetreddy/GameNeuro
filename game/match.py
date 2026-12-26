@@ -53,6 +53,8 @@ class Match:
         self.start_round()
 
     def start_round(self):
+        self.events = []
+        self.event_age = 0
         self.player = Fighter(340, FIGHTERS[self.selected])
         self.opponent = Fighter(940, FIGHTERS[1-self.selected], facing=-1)
         for fighter in self.fighters:
@@ -83,6 +85,10 @@ class Match:
     def step(self, dt, command):
         if self.phase == MatchPhase.FINISHED:
             return
+        self.elapsed += dt
+        self.event_age += dt
+        if self.event_age > .45:
+            self.events.clear()
         if self.phase == MatchPhase.COUNTDOWN:
             self.phase_left -= dt
             if self.phase_left <= 1e-8:
@@ -97,11 +103,7 @@ class Match:
                     self.round_number += 1
                     self.start_round()
             return
-        self.elapsed += dt
         self.remaining = max(0, self.remaining-dt)
-        self.event_age += dt
-        if self.event_age > .45:
-            self.events.clear()
         other = self.ai.update(dt, self.observation(1)) if self.ai_enabled else Command()
         commands = (command, other)
         for fighter, combat, cmd in zip(self.fighters, self.combatants, commands):

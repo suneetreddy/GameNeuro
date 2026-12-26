@@ -3,6 +3,7 @@ from functools import lru_cache
 import math
 import pygame
 from fighters.physics import Motion
+from game.combat import Action, CombatPhase
 
 
 def endpoint(point, length, angle):
@@ -45,6 +46,10 @@ def sprite(spec, motion, frame):
     elif motion == Motion.LAND:
         bend = 35 - frame*1.6
         bends, knees = (bend+8,bend), (-bend-12,-bend-9)
+    elif motion == Motion.KICK or (motion == Motion.SPECIAL and heavy):
+        bends, knees = (18, 35 + wave*55), (-20, -15 + wave*10)
+    elif motion in (Motion.DODGE, Motion.HURT, Motion.KNOCKOUT):
+        bends, knees = (42, 32), (-48, -42)
     elif motion == Motion.JUMP:
         bends, knees = (28,-12), (-45,-48)
     elif motion == Motion.FALL:
@@ -70,7 +75,7 @@ def sprite(spec, motion, frame):
         polygon([(a[0]-6,a[1]-5),(a[0]+4,a[1]-5),(a[0]+13,a[1]+1),
                  (a[0]+12,a[1]+5),(a[0]-7,a[1]+5)], dark, edge)
     y = hip_y
-    lean = 6 if motion in (Motion.WALK_FORWARD, Motion.CROUCH) else 2
+    lean = 6 if motion in (Motion.WALK_FORWARD, Motion.CROUCH, Motion.PUNCH, Motion.KICK) else 2
     shoulder = (78+lean,y-34)
     arm_swing = wave*20 if motion in (Motion.WALK_FORWARD,Motion.WALK_BACKWARD) else 0
 
@@ -90,7 +95,16 @@ def sprite(spec, motion, frame):
     polygon([(68,y-28),(shoulder[0]+8,y-34),(87,y-22),(73,y-18)],dark,edge)
     polygon([(72,y-27),(81,y-25),(87,y-31),(85,y-23),(75,y-21)],accent)
     polygon([(68,y-5),(89,y-7),(89,y),(68,y+2)],dark,accent)
-    arm((shoulder[0]+10,shoulder[1]+2), -20+arm_swing, 35+arm_swing, False)
+    if motion in (Motion.PUNCH, Motion.SPECIAL) and not (motion == Motion.SPECIAL and heavy):
+        extension = max(0, wave) if motion == Motion.PUNCH else .8
+        upper, fore = -20 + 100*extension, 35 + 85*extension
+    elif motion == Motion.BLOCK:
+        upper, fore = 45, 135
+    elif motion == Motion.VICTORY:
+        upper, fore = 135, 155
+    else:
+        upper, fore = -20+arm_swing, 35+arm_swing
+    arm((shoulder[0]+10,shoulder[1]+2), upper, fore, False)
     if heavy:
         polygon([(shoulder[0]+3,y-37),(shoulder[0]+15,y-38),
                  (shoulder[0]+20,y-28),(shoulder[0]+6,y-25)],edge,dark)
@@ -102,17 +116,42 @@ def sprite(spec, motion, frame):
     return pygame.transform.scale(surface, (232, 276))
 
 
-def draw_fighter(surface, fighter, floor_y):
-    if fighter.motion in (Motion.WALK_FORWARD, Motion.WALK_BACKWARD, Motion.IDLE):
+def draw_fighter(surface, fighter, floor_y, combat=None, victory=False, offset=0, opacity=255):
+    motion = fighter.motion
+    if victory:
+        motion = Motion.VICTORY
+    elif combat:
+        if combat.phase in (CombatPhase.STARTUP, CombatPhase.ACTIVE, CombatPhase.RECOVERY):
+            motion = {Action.LIGHT: Motion.PUNCH, Action.HEAVY: Motion.KICK,
+                      Action.SPECIAL: Motion.SPECIAL}[combat.attack]
+        else:
+            motion = {CombatPhase.BLOCK: Motion.BLOCK, CombatPhase.DODGE: Motion.DODGE,
+                      CombatPhase.STUN: Motion.HURT, CombatPhase.KO: Motion.KNOCKOUT}.get(combat.phase, motion)
+    if motion in (Motion.PUNCH, Motion.KICK, Motion.SPECIAL) and combat:
+        from game.combat import ATTACKS
+        attack = ATTACKS[combat.attack]
+        frame = min(6, int(6 * combat.age / (attack.startup + attack.active)))
+    elif motion in (Motion.WALK_FORWARD, Motion.WALK_BACKWARD, Motion.IDLE):
         frame = int(fighter.animation_time * (10 if fighter.motion != Motion.IDLE else 5)) % 12
-    elif fighter.motion == Motion.LAND:
+    elif motion == Motion.LAND:
         frame = min(11, int((1-fighter.landing_left/fighter.movement.landing_duration)*12))
     else:
         frame = 0
-    art = sprite(fighter.spec, fighter.motion, frame)
+    art = sprite(fighter.spec, motion, frame)
     if fighter.facing < 0:
         art = pygame.transform.flip(art, True, False)
-    x = round(fighter.x)
+    if motion == Motion.KNOCKOUT:
+        art = pygame.transform.rotate(art, -75 * fighter.facing)
+    elif motion == Motion.HURT:
+        art = art.copy()
+        art.fill((255, 135, 135, 85), special_flags=pygame.BLEND_RGBA_ADD)
+    if opacity < 255:
+        art = art.copy()
+        art.set_alpha(opacity)
+    x = round(fighter.x + offset)
     shadow_width = max(25, 94-int(fighter.elevation*.18))
     pygame.draw.ellipse(surface, (8,12,23), (x-shadow_width//2,floor_y-5,shadow_width,9))
-    surface.blit(art, (x-116, round(floor_y-258-fighter.elevation)))
+    if motion == Motion.KNOCKOUT:
+        surface.blit(art, (x-art.get_width()//2, round(floor_y-art.get_height()-fighter.elevation)))
+    else:
+        surface.blit(art, (x-116, round(floor_y-258-fighter.elevation)))
