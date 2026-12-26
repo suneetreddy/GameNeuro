@@ -12,13 +12,19 @@ Develop phase by phase. Keep code readable, modular and suitable for an intermed
 
 Run `.\.venv\Scripts\python.exe -m pytest -q` after changes. Preserve existing tests and add coverage for new behavior. Use headless Pygame tests where practical. Report actual results and limitations.
 
-## Git workflow
+## Incremental development and automatic Git workflow
 
-At the beginning of each development task, check Git status, the current branch and origin. Fetch the latest remote changes and check for conflicts before modifying files. Stop and inform the user if conflicts, authentication, failing tests or destructive operations require intervention.
+Organize development into phases with small, meaningful, independently testable milestones within each phase. Commit and push each completed milestone without waiting for the entire phase. Examples include a feature or component, gameplay mechanic, bug fix, AI improvement, meaningful tests, performance improvement, functional refactor or relevant documentation update.
 
-After a meaningful feature, fix, test improvement or phase, run relevant tests and review the changes. Check for sensitive information and unnecessary files. Stage only relevant project files, create a descriptive conventional commit and push tested changes to main. The user has standing approval for legitimate, tested commits and pushes to this repository's main branch.
+At the beginning of each development task, check Git status, the current branch and origin. Fetch the latest remote changes and check for conflicts before modifying files. Stop and inform the user if authentication, merge conflicts or destructive operations require intervention.
 
-Use feat:, fix:, docs:, test:, refactor:, perf: or chore: as appropriate. Commit at logical milestones using the configured author identity and accurate timestamps. Verify that the commit reaches the default branch. Commit genuine work during active sessions only. Never create empty commits, artificial changes or backdated contributions. Never force push or rewrite history.
+Before every commit, review the modified files, run relevant automated tests, verify the implementation works and check for sensitive information and unnecessary files. Fix failing tests before committing. Stage only relevant project files and use a descriptive conventional message with feat:, fix:, docs:, test:, refactor:, perf: or chore:.
+
+Automatically push each successful commit to this repository. The user has standing approval for routine commits and pushes to main. Use the configured author identity and accurate timestamps. Verify that commits reach the default branch.
+
+Commit frequency follows genuine development progress without a fixed daily quota. Avoid empty commits, trivial formatting for contributions, artificial splitting of tightly related changes, incomplete implementations and repeated insignificant documentation changes. Never force push, rewrite history, backdate commits or fabricate activity.
+
+At the end of each phase, run the complete test suite and report all commits, commit URLs, test results and push statuses. Apply this workflow to future development tasks and Codex chats in this repository. Start a new development phase only when requested.
 
 ## Repository exclusions
 
