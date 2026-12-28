@@ -2,6 +2,7 @@
 from ai.actions import Decision, command_for, valid_decisions
 from ai.opponent import Command, DIFFICULTIES
 from ai.state_encoder import encode
+from game.combat import CombatPhase
 
 
 class LearningOpponent:
@@ -28,9 +29,17 @@ class LearningOpponent:
         self.q_values = {a: float(row[a]) if row is not None else 0.0 for a in self.available}
         self.adjustments = self.adjust(obs)
         # Prefer a useful legal action when values tie or the state was unseen.
-        preferred = (Decision.APPROACH if obs.distance >= 110 else Decision.PUNCH)
+        if obs.enemy_phase in (CombatPhase.STARTUP, CombatPhase.ACTIVE) and obs.distance < 155:
+            preferences = (Decision.BLOCK, Decision.DODGE, Decision.PUNCH)
+        elif obs.distance >= 110:
+            preferences = (Decision.APPROACH, Decision.SPECIAL, Decision.KICK)
+        elif obs.stamina < 20:
+            preferences = (Decision.RETREAT, Decision.WAIT, Decision.BLOCK)
+        else:
+            preferences = (Decision.PUNCH, Decision.KICK, Decision.SPECIAL)
+        priority = {action: len(preferences)-i for i, action in enumerate(preferences)}
         self.selected = max(self.available, key=lambda a: (
-            self.q_values[a] + self.adjustments.get(a, 0), a == preferred))
+            self.q_values[a] + self.adjustments.get(a, 0), priority.get(a, 0)))
         return command_for(self.selected, obs)
 
     def update(self, dt, obs):

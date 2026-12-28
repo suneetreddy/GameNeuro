@@ -29,7 +29,8 @@ def test_adaptive_adjustment_and_frozen_policy():
     ai = AdaptiveOpponent(learner, tracker)
     obs = Match().observation(1)
     ai.select(replace(obs, distance=90, enemy_phase=CombatPhase.STARTUP))
-    assert ai.adjustments[Decision.BLOCK] == .75
+    assert ai.adjustments[Decision.BLOCK] >= 2
+    assert 0 < ai.adjustments[Decision.DODGE] < ai.adjustments[Decision.BLOCK]
     assert not learner.table
     assert isinstance(LearningOpponent(learner).update(.3, obs).direction, int)
 

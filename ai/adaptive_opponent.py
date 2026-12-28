@@ -13,11 +13,12 @@ class AdaptiveOpponent(LearningOpponent):
     def adjust(self, obs):
         category = self.tracker.classification
         threat = obs.enemy_phase in (CombatPhase.STARTUP, CombatPhase.ACTIVE)
+        weight = max(2.0, max((abs(v) for v in self.q_values.values()), default=0) * .2)
         if category in ("aggressive", "repetitive") and threat and obs.distance < 155:
-            return {Decision.BLOCK: .75, Decision.DODGE: .5}
+            return {Decision.BLOCK: weight, Decision.DODGE: weight*.7}
         if category in ("defensive", "evasive"):
             if obs.distance >= 110:
-                return {Decision.APPROACH: .5}
+                return {Decision.APPROACH: weight}
             action = Decision.KICK if category == "defensive" else Decision.SPECIAL
-            return {action: .5}
+            return {action: weight}
         return {}

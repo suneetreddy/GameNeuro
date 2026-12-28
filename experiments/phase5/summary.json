@@ -1,0 +1,149 @@
+[
+  {
+    "seed": 42,
+    "training_seconds": 3.743594400002621,
+    "evaluation_seconds": 16.108428600011393,
+    "states": 238,
+    "coverage": 0.054412437128486514,
+    "policies": {
+      "random": {
+        "n": 30,
+        "wins": 5,
+        "draws": 0,
+        "reward": -58.38643055555558,
+        "damage_dealt": 41.16166666666666,
+        "damage_received": 79.43666666666667,
+        "duration": 14.196944444444444,
+        "decision_ms": 0.02309100394124221
+      },
+      "classic": {
+        "n": 30,
+        "wins": 23,
+        "draws": 0,
+        "reward": 45.09237499999996,
+        "damage_dealt": 78.19250000000001,
+        "damage_received": 48.63666666666667,
+        "duration": 12.244166666666665,
+        "decision_ms": 0.009523324357966581
+      },
+      "learning": {
+        "n": 30,
+        "wins": 20,
+        "draws": 0,
+        "reward": 45.06027777777774,
+        "damage_dealt": 83.11583333333333,
+        "damage_received": 47.7625,
+        "duration": 14.312777777777775,
+        "decision_ms": 0.050623330753296614
+      },
+      "adaptive": {
+        "n": 30,
+        "wins": 20,
+        "draws": 0,
+        "reward": 43.639027777777734,
+        "damage_dealt": 81.39708333333333,
+        "damage_received": 47.76250000000001,
+        "duration": 14.312777777777775,
+        "decision_ms": 0.044966667580107846
+      }
+    }
+  },
+  {
+    "seed": 142,
+    "training_seconds": 3.6599357000086457,
+    "evaluation_seconds": 17.207615100080147,
+    "states": 224,
+    "coverage": 0.051211705532693184,
+    "policies": {
+      "random": {
+        "n": 30,
+        "wins": 6,
+        "draws": 0,
+        "reward": -51.71505555555557,
+        "damage_dealt": 45.42375,
+        "damage_received": 78.93541666666667,
+        "duration": 14.67611111111111,
+        "decision_ms": 0.023678292133183752
+      },
+      "classic": {
+        "n": 30,
+        "wins": 21,
+        "draws": 0,
+        "reward": 36.971013888888855,
+        "damage_dealt": 77.16666666666667,
+        "damage_received": 51.735,
+        "duration": 12.426388888888887,
+        "decision_ms": 0.010063343991835913
+      },
+      "learning": {
+        "n": 30,
+        "wins": 17,
+        "draws": 0,
+        "reward": 6.476444444444413,
+        "damage_dealt": 68.59833333333333,
+        "damage_received": 65.67333333333333,
+        "duration": 14.772777777777776,
+        "decision_ms": 0.04046001316358646
+      },
+      "adaptive": {
+        "n": 30,
+        "wins": 17,
+        "draws": 0,
+        "reward": 10.44936111111108,
+        "damage_dealt": 72.57124999999999,
+        "damage_received": 65.67333333333333,
+        "duration": 14.772777777777776,
+        "decision_ms": 0.04712000178794066
+      }
+    }
+  },
+  {
+    "seed": 242,
+    "training_seconds": 3.702997700078413,
+    "evaluation_seconds": 16.944296200061217,
+    "states": 193,
+    "coverage": 0.04412437128486511,
+    "policies": {
+      "random": {
+        "n": 30,
+        "wins": 7,
+        "draws": 0,
+        "reward": -50.15391666666669,
+        "damage_dealt": 41.555416666666666,
+        "damage_received": 75.49083333333333,
+        "duration": 14.249999999999998,
+        "decision_ms": 0.024402164117975415
+      },
+      "classic": {
+        "n": 30,
+        "wins": 24,
+        "draws": 0,
+        "reward": 47.995499999999964,
+        "damage_dealt": 80.91083333333333,
+        "damage_received": 50.32000000000001,
+        "duration": 12.501666666666665,
+        "decision_ms": 0.009926649120946726
+      },
+      "learning": {
+        "n": 30,
+        "wins": 21,
+        "draws": 0,
+        "reward": 35.83147222222218,
+        "damage_dealt": 77.93791666666667,
+        "damage_received": 53.597500000000004,
+        "duration": 14.343888888888888,
+        "decision_ms": 0.0469333336999019
+      },
+      "adaptive": {
+        "n": 30,
+        "wins": 21,
+        "draws": 0,
+        "reward": 36.15088888888885,
+        "damage_dealt": 78.68791666666667,
+        "damage_received": 54.030416666666675,
+        "duration": 14.29722222222222,
+        "decision_ms": 0.04200667996580402
+      }
+    }
+  }
+]

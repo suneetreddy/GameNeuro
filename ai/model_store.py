@@ -12,6 +12,7 @@ from ai.state_encoder import STATE_COUNT, STATE_VERSION
 from game.config import VERSION
 
 MODEL_GAME_VERSION = VERSION
+SIMULATION_VERSION = "phase5-1"
 
 
 def save_model(path, learner, seed, episodes):
@@ -19,7 +20,8 @@ def save_model(path, learner, seed, episodes):
     path.parent.mkdir(parents=True, exist_ok=True)
     metadata = {"algorithm": "tabular-q-learning", "state_version": STATE_VERSION,
                 "action_version": ACTION_VERSION, "parameters": asdict(learner.parameters),
-                "seed": seed, "episodes": episodes, "game_version": MODEL_GAME_VERSION}
+                "seed": seed, "episodes": episodes, "game_version": MODEL_GAME_VERSION,
+                "simulation_version": SIMULATION_VERSION}
     states = sorted(learner.table)
     values = np.array([learner.table[s] for s in states], dtype=np.float64).reshape(-1, len(Decision))
     with path.open("wb") as stream:
@@ -34,9 +36,9 @@ def load_model(path):
                 raise ValueError("Unexpected model fields")
             metadata = json.loads(str(archive["metadata"].item()))
             expected = {"algorithm": "tabular-q-learning", "state_version": STATE_VERSION,
-                        "action_version": ACTION_VERSION}
+                        "action_version": ACTION_VERSION, "simulation_version": SIMULATION_VERSION}
             if (any(metadata.get(k) != v for k, v in expected.items())
-                    or metadata.get("game_version") not in ("0.3.0", MODEL_GAME_VERSION)):
+                    or metadata.get("game_version") != MODEL_GAME_VERSION):
                 raise ValueError("Incompatible model version")
             states, values = archive["states"], archive["values"]
             if (states.ndim != 1 or states.dtype.kind not in "iu" or len(states) > STATE_COUNT
