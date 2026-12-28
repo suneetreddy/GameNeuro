@@ -28,6 +28,10 @@ def sprite(spec, motion, frame):
         pygame.draw.polygon(surface, color, pts)
         if border:
             pygame.draw.lines(surface, border, True, pts, 1)
+            if color in (armor, shadow):
+                # A short upper rim gives each plate a consistent light source.
+                top = sorted(pts, key=lambda p: p[1])[:2]
+                pygame.draw.line(surface, (113, 132, 155), top[0], top[1], 1)
 
     def segment(a, b, width, color, border):
         dx,dy = b[0]-a[0], b[1]-a[1]
@@ -47,7 +51,8 @@ def sprite(spec, motion, frame):
         bend = 35 - frame*1.6
         bends, knees = (bend+8,bend), (-bend-12,-bend-9)
     elif motion == Motion.KICK or (motion == Motion.SPECIAL and heavy):
-        bends, knees = (18, 35 + wave*55), (-20, -15 + wave*10)
+        extension = math.sin(math.pi * frame/11)
+        bends, knees = (18, 12+extension*72), (-20, -14+extension*98)
     elif motion in (Motion.DODGE, Motion.HURT, Motion.KNOCKOUT):
         bends, knees = (42, 32), (-48, -42)
     elif motion == Motion.JUMP:
@@ -55,7 +60,7 @@ def sprite(spec, motion, frame):
     elif motion == Motion.FALL:
         bends, knees = (18,-5), (-16,-25)
     else:
-        bends, knees = (12+wave*2, -13+wave*2), (-14, 15)
+        bends, knees = (-24+wave*2, 24+wave*2), (-28, 32)
     # Negative angles lean toward the back. Calculate feet first to anchor the floor.
     hip = (78, 0)
     chains = []
@@ -72,6 +77,9 @@ def sprite(spec, motion, frame):
         segment(h,k,15 if heavy else 13, shadow if i == 0 else armor, edge)
         segment(k,a,13 if heavy else 11, dark if i == 0 else armor, edge)
         segment((k[0],k[1]+3),(a[0],a[1]-5),4,accent, None)
+        polygon([(k[0]-6,k[1]-5),(k[0]+4,k[1]-6),(k[0]+7,k[1]),
+                 (k[0]+2,k[1]+5),(k[0]-6,k[1]+3)], shadow, edge)
+        pygame.draw.line(surface, edge, (h[0]-3,h[1]+5), (k[0]-3,k[1]-5), 1)
         polygon([(a[0]-6,a[1]-5),(a[0]+4,a[1]-5),(a[0]+13,a[1]+1),
                  (a[0]+12,a[1]+5),(a[0]-7,a[1]+5)], dark, edge)
     y = hip_y
@@ -89,19 +97,24 @@ def sprite(spec, motion, frame):
         polygon([(hand[0]-5,hand[1]-5),(hand[0]+4,hand[1]-5),
                  (hand[0]+6,hand[1]+3),(hand[0]-3,hand[1]+5)],armor,edge)
 
-    arm((shoulder[0]-12,shoulder[1]+2), 20-arm_swing, 55-arm_swing, True)
+    arm((shoulder[0]-12,shoulder[1]+2), -25-arm_swing, 120-arm_swing, True)
     polygon([(68,y-3),(65+lean,y-29),(shoulder[0]-8,y-38),
              (shoulder[0]+12,y-35),(91,y-13),(88,y+4)],armor,edge)
     polygon([(68,y-28),(shoulder[0]+8,y-34),(87,y-22),(73,y-18)],dark,edge)
     polygon([(72,y-27),(81,y-25),(87,y-31),(85,y-23),(75,y-21)],accent)
     polygon([(68,y-5),(89,y-7),(89,y),(68,y+2)],dark,accent)
+    for rib in range(3):
+        yy = y-16+rib*4
+        pygame.draw.line(surface, edge, (72, yy), (85, yy-2), 1)
     if motion in (Motion.PUNCH, Motion.SPECIAL) and not (motion == Motion.SPECIAL and heavy):
-        extension = max(0, wave) if motion == Motion.PUNCH else .8
+        extension = math.sin(math.pi * frame/11)
         upper, fore = -20 + 100*extension, 35 + 85*extension
     elif motion == Motion.BLOCK:
         upper, fore = 45, 135
     elif motion == Motion.VICTORY:
         upper, fore = 135, 155
+    elif motion == Motion.IDLE:
+        upper, fore = -15+wave*2, 125+wave*2
     else:
         upper, fore = -20+arm_swing, 35+arm_swing
     arm((shoulder[0]+10,shoulder[1]+2), upper, fore, False)
@@ -113,10 +126,23 @@ def sprite(spec, motion, frame):
              (hx+6,hy-19),(hx+12,hy-10),(hx+10,hy+1),(hx+2,hy+6)],armor,edge)
     polygon([(hx-9,hy-9),(hx+10,hy-12),(hx+9,hy-5),(hx-6,hy-3)],dark)
     polygon([(hx-7,hy-8),(hx+9,hy-10),(hx+8,hy-6),(hx-5,hy-5)],accent)
+    pygame.draw.line(surface, (195, 249, 255) if not heavy else (255, 170, 219),
+                     (hx-3,hy-8),(hx+6,hy-9), 1)
+    pygame.draw.line(surface, edge, (hx-8,hy-14),(hx-2,hy-17), 1)
+    if heavy:
+        polygon([(hx-10,hy-1),(hx-5,hy+4),(hx+2,hy+6),(hx+7,hy+1),
+                 (hx+3,hy+9),(hx-6,hy+7)], dark, edge)
     return pygame.transform.scale(surface, (232, 276))
 
 
-def draw_fighter(surface, fighter, floor_y, combat=None, victory=False, offset=0, opacity=255):
+@lru_cache(maxsize=512)
+def oriented_sprite(spec, motion, frame, facing):
+    art = sprite(spec, motion, frame)
+    return pygame.transform.flip(art, True, False) if facing < 0 else art
+
+
+def draw_fighter(surface, fighter, floor_y, combat=None, victory=False, offset=0, opacity=255,
+                 position=None):
     motion = fighter.motion
     if victory:
         motion = Motion.VICTORY
@@ -130,28 +156,32 @@ def draw_fighter(surface, fighter, floor_y, combat=None, victory=False, offset=0
     if motion in (Motion.PUNCH, Motion.KICK, Motion.SPECIAL) and combat:
         from game.combat import ATTACKS
         attack = ATTACKS[combat.attack]
-        frame = min(6, int(6 * combat.age / (attack.startup + attack.active)))
+        startup = attack.startup * (fighter.spec.light_speed if combat.attack == Action.LIGHT else 1)
+        total = startup + attack.active + attack.recovery * fighter.spec.recovery_scale
+        peak = startup + attack.active / 2
+        progress = (combat.age / peak * .5 if combat.age < peak else
+                    .5 + .5*(combat.age-peak)/(total-peak))
+        frame = min(11, max(0, round(progress*11)))
     elif motion in (Motion.WALK_FORWARD, Motion.WALK_BACKWARD, Motion.IDLE):
         frame = int(fighter.animation_time * (10 if fighter.motion != Motion.IDLE else 5)) % 12
     elif motion == Motion.LAND:
         frame = min(11, int((1-fighter.landing_left/fighter.movement.landing_duration)*12))
     else:
         frame = 0
-    art = sprite(fighter.spec, motion, frame)
-    if fighter.facing < 0:
-        art = pygame.transform.flip(art, True, False)
+    art = oriented_sprite(fighter.spec, motion, frame, fighter.facing)
     if motion == Motion.KNOCKOUT:
         art = pygame.transform.rotate(art, -75 * fighter.facing)
     elif motion == Motion.HURT:
         art = art.copy()
-        art.fill((255, 135, 135, 85), special_flags=pygame.BLEND_RGBA_ADD)
+        art.fill((55, 20, 20), special_flags=pygame.BLEND_RGB_ADD)
     if opacity < 255:
         art = art.copy()
         art.set_alpha(opacity)
-    x = round(fighter.x + offset)
-    shadow_width = max(25, 94-int(fighter.elevation*.18))
+    px, elevation = position or (fighter.x, fighter.elevation)
+    x = round(px + offset)
+    shadow_width = max(25, 94-int(elevation*.18))
     pygame.draw.ellipse(surface, (8,12,23), (x-shadow_width//2,floor_y-5,shadow_width,9))
     if motion == Motion.KNOCKOUT:
-        surface.blit(art, (x-art.get_width()//2, round(floor_y-art.get_height()-fighter.elevation)))
+        surface.blit(art, (x-art.get_width()//2, round(floor_y-art.get_height()-elevation)))
     else:
-        surface.blit(art, (x-116, round(floor_y-258-fighter.elevation)))
+        surface.blit(art, (x-116, round(floor_y-258-elevation)))

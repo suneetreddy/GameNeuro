@@ -5,6 +5,7 @@ from game.match import FLOOR_Y, LEFT_BOUND, RIGHT_BOUND
 from game.config import CYAN, PINK
 from game.combat import Action, CombatPhase
 from game.match import MatchPhase
+from game.match import STEP
 import math
 import pygame
 
@@ -40,11 +41,16 @@ class ArenaScene:
             pygame.draw.line(surface, CYAN, (x-8, 580), (x+8, 580), 2)
         for index in sorted(range(2), key=lambda i: match.fighters[i].elevation, reverse=True):
             fighter, combat = match.fighters[index], match.combatants[index]
+            previous = match.previous_positions[index]
+            alpha = max(0, min(1, match.accumulator/STEP)) if match.phase == MatchPhase.FIGHT else 1
+            position = (previous[0]+(fighter.x-previous[0])*alpha,
+                        previous[1]+(fighter.elevation-previous[1])*alpha)
             if combat.phase == CombatPhase.DODGE:
                 for n in (3, 2, 1):
-                    draw_fighter(surface, fighter, FLOOR_Y, combat, offset=fighter.facing*n*11, opacity=35+(3-n)*20)
-            victory = match.winner == index and match.phase in (MatchPhase.RESULT, MatchPhase.FINISHED)
-            draw_fighter(surface, fighter, FLOOR_Y, combat, victory)
+                    draw_fighter(surface, fighter, FLOOR_Y, combat, offset=fighter.facing*n*11,
+                                 opacity=35+(3-n)*20, position=position)
+            victory = match.round_winner == index and match.phase in (MatchPhase.RESULT, MatchPhase.FINISHED)
+            draw_fighter(surface, fighter, FLOOR_Y, combat, victory, position=position)
             if combat.phase in (CombatPhase.STARTUP, CombatPhase.ACTIVE):
                 x = int(fighter.x + fighter.facing*32)
                 y = int(FLOOR_Y-fighter.elevation-105)

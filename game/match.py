@@ -67,6 +67,7 @@ class Match:
             fighter.movement = replace(fighter.movement, speed=fighter.movement.speed * fighter.spec.speed_scale,
                                        acceleration=2800, braking=3600)
         self.combatants = [Combat(), Combat()]
+        self.previous_positions = [(f.x, f.elevation) for f in self.fighters]
         self.remaining = ROUND_SECONDS
         self.phase = MatchPhase.COUNTDOWN if self.intro else MatchPhase.FIGHT
         self.phase_left = 3.0 if self.intro else 0
@@ -128,6 +129,7 @@ class Match:
                     self.start_round()
             return
         self.remaining = max(0, self.remaining-dt)
+        self.previous_positions = [(f.x, f.elevation) for f in self.fighters]
         decision = (self.observer and self.ai_enabled and getattr(self.ai, "until_sample", 1) <= 0
                     and getattr(self.ai, "pending", None) is None)
         other = self.ai.update(dt, self.observation(1)) if self.ai_enabled else Command()

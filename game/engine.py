@@ -16,6 +16,7 @@ from game.audio import SoundEffects
 from ai.model_store import load_model
 from game.input import InputBuffer
 from game.config import DEFAULT_KEYS
+from ui.preview import preview
 
 
 class Game:
@@ -205,6 +206,7 @@ class Game:
 
     def draw(self, dt):
         s, u = self.canvas, self.ui
+        self.city.quality = self.settings.quality
         u.buttons = []
         state = self.nav.state
         if state == State.PAUSE or (state == State.SETTINGS and self.nav.settings_return == State.PAUSE):
@@ -221,6 +223,8 @@ class Game:
         label = lambda t,p,z=20,c=WHITE: u.label(s,t,p,z,c)
         button = lambda r,t,a,active=False: u.button(s,r,t,a,dt,active)
         if state == State.MENU:
+            preview(s, (705, 92, 500, 490), FIGHTERS[0 if int(self.time/5)%2 == 0 else 1], self.time, u)
+            label("NEON DISTRICT / COMBAT ARCHIVE", (720, 602), 18, SILVER)
             u.panel(s,(66,110,570,530))
             label("GN / COMBAT SYSTEMS", (95,137), 18, CYAN)
             label("GameNeuro", (91,171), 72)
@@ -235,11 +239,15 @@ class Game:
             for i,spec in enumerate(FIGHTERS):
                 x = 90+i*565
                 u.panel(s,(x,102,535,470),spec.accent)
-                draw_portrait(s,(x+265,275),spec,1.05,self.time)
+                preview(s, (x+16, 114, 503, 305), spec, self.time, u)
+                label("CYBER STRIKER" if i == 0 else "ARMORED BRAWLER", (x+30, 124), 16, spec.accent)
                 label(spec.name,(x+24,430),38,spec.accent)
-                label(f"HP 100  /  MOBILITY: {spec.mobility.upper()}",(x+24,480),18,SILVER)
+                label(f"HP {spec.health} / SPEED {spec.speed_scale:.2f} / HEAVY {spec.heavy_scale:.2f}",(x+24,480),18,SILVER)
                 button((x+24,514,480,42),"Selected" if self.nav.selected == i else "Select",f"select{i}",self.nav.selected == i)
             label(FIGHTERS[self.nav.selected].description,(94,585),18,SILVER)
+            mode_info = {"Classic": "Rule-based spacing and reactions", "Learning": "Frozen Q-table decisions",
+                         "Adaptive": "Q-table with behaviour adjustments"}
+            label(mode_info[self.ai_mode], (94, 608), 14, CYAN)
             button((490,625,300,48),f"AI / {self.difficulty}","difficulty")
             button((310,625,170,48),self.ai_mode,"ai_mode")
             if self.model_warning and self.ai_mode != "Classic":
