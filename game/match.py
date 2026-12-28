@@ -70,7 +70,7 @@ class Match:
         combat, enemy = self.combatants[index], self.combatants[1-index]
         return Observation(abs(a.x-b.x), 1 if b.x > a.x else -1, a.health,
                            a.stamina, enemy.phase, combat.phase,
-                           frozenset(action for action in Action if action != Action.NONE and combat.available(a, action)), a.x)
+                           frozenset(action for action in Action if action != Action.NONE and combat.available(a, action)), a.x, b.health)
 
     def end_round(self):
         a, b = self.fighters

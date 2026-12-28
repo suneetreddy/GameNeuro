@@ -50,6 +50,7 @@ class Observation:
     phase: CombatPhase
     available: frozenset
     x: float
+    enemy_health: float = 100
 
 
 class RuleOpponent:
