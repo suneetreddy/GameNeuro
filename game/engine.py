@@ -267,6 +267,7 @@ class Game:
         combat = self.match.combatants[1]
         state = ai.state.value if hasattr(ai.state, "value") else ai.state
         lines = [f"{self.match.active_mode} / {state} / {self.difficulty}",
+                 f"Command {ai.command.action.value} / movement {ai.command.direction:+d}",
                  f"Distance {abs(fighter.x-self.match.player.x):.0f}  HP {fighter.health:.0f}  STA {fighter.stamina:.0f}",
                  f"Attack cooldown {max((combat.cooldowns.get(a, 0) for a in ATTACKS), default=0):.2f}s",
                  f"Model {'available' if self.learner is not None else 'unavailable'}"]

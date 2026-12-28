@@ -2,14 +2,16 @@
 from dataclasses import asdict
 import json
 from pathlib import Path
+from zipfile import BadZipFile
 
 import numpy as np
 
 from ai.actions import ACTION_VERSION, Decision
 from ai.q_learning import Parameters, QLearner
 from ai.state_encoder import STATE_COUNT, STATE_VERSION
+from game.config import VERSION
 
-MODEL_GAME_VERSION = "0.3.0"
+MODEL_GAME_VERSION = VERSION
 
 
 def save_model(path, learner, seed, episodes):
@@ -44,5 +46,5 @@ def load_model(path):
             learner = QLearner(Parameters(**metadata["parameters"]), metadata["seed"])
             learner.table = {int(s): row.copy() for s, row in zip(states, values)}
             return learner, metadata
-    except (OSError, KeyError, TypeError, AttributeError, json.JSONDecodeError, EOFError) as exc:
+    except (OSError, BadZipFile, KeyError, TypeError, AttributeError, json.JSONDecodeError, EOFError) as exc:
         raise ValueError(f"Cannot load model: {exc}") from exc

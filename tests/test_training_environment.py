@@ -46,3 +46,6 @@ def test_model_round_trip_and_validation(tmp_path):
         load_model(path)
     with pytest.raises(ValueError):
         load_model(tmp_path / "missing.npz")
+    path.write_bytes(b"PK\x03\x04broken")
+    with pytest.raises(ValueError):
+        load_model(path)

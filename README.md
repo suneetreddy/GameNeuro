@@ -2,7 +2,7 @@
 
 **Fight. Learn. Adapt. Evolve.**
 
-GameNeuro is a single-player, side-view 2D fighting game built with Python and Pygame. Version 0.2.0 adds combat, a rule-based opponent and a complete match flow in the Neon District arena.
+GameNeuro is a single-player, side-view 2D fighting game built with Python and Pygame. Version 0.3.0 adds tabular Q-learning and a statistically adaptive opponent.
 
 ## Installation and launch
 
@@ -33,7 +33,7 @@ For an existing environment, use the final command to launch.
 | Enter | Confirm selection |
 | Mouse | Select buttons |
 
-Choose a fighter and cycle the AI difficulty on the selection screen. Holding an attack repeats it when its cooldown and stamina allow. Blocking drains stamina and reduces damage. Dodging costs stamina and has a brief invulnerability window.
+Choose a fighter, cycle Classic, Learning or Adaptive mode, and select a difficulty. Holding an attack repeats it when its cooldown and stamina allow. Blocking drains stamina and reduces damage. Dodging costs stamina and has a brief invulnerability window.
 
 ## Fighters and match rules
 
@@ -46,6 +46,8 @@ Choose a fighter and cycle the AI difficulty on the selection screen. Holding an
 ## Opponent difficulty
 
 Easy uses slower reactions and fewer defensive and special actions. Normal balances spacing, attacks and defense. Hard reacts faster and manages distance and stamina more carefully. All levels use the same combat rules as the player. Decisions use delayed observations and a seedable random generator.
+
+Learning and Adaptive use difficulty to set reaction delay and decision frequency. Learning uses a frozen Q-table. Adaptive adds small preferences based on recent player behaviour. A missing or incompatible model triggers a warning and Classic fallback. Press F3 for policy details.
 
 ## Architecture
 
@@ -60,7 +62,9 @@ ai/opponent.py       Rule-based finite-state controller and difficulty settings
 arenas/              Procedural city scenery
 ui/                  Widgets and live HUD
 tests/               Headless simulation and interface tests
-training/            Reserved for Phase 3
+training/            Headless environment, training and evaluation commands
+models/              Small versioned Q-table
+experiments/         Recorded training and evaluation CSV files
 analytics/           Reserved for later player analysis
 ```
 
@@ -76,6 +80,10 @@ Tests use SDL's dummy drivers for headless execution. For a manual check, play b
 
 ## Known limitations
 
-Graphics and sound are procedural. Audio is optional and the game continues if the mixer cannot initialize. Settings and match statistics live in memory for the current session. Draws can extend a match beyond three rounds. Q-learning, adaptive machine learning and persistent player analytics are future work.
+Graphics and sound are procedural. Audio is optional and the game continues if the mixer cannot initialize. Settings and match statistics live in memory for the current session. Draws can extend a match beyond three rounds. The bundled model has limited state coverage. Persistent player analytics remain future work.
+
+## Training and evaluation
+
+See [learning documentation](docs/learning.md) for commands, model details and measured results. Training overwrites the specified output files. Choose different paths to preserve the bundled experiment.
 
 See [ROADMAP.md](ROADMAP.md) for the phase plan.

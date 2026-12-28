@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 
 WIDTH, HEIGHT = 1280, 720
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 FPS = 60
 NAVY = (8, 12, 28)
 CYAN = (57, 235, 245)
