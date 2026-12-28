@@ -54,6 +54,7 @@ def test_combo_links_scale_and_reset_on_interrupt():
 
 
 def test_settings_roundtrip_and_invalid_bindings(tmp_path):
+    pygame.init()
     path = tmp_path / "settings.json"
     settings = Settings()
     assert not settings.bind("light", pygame.K_k)
@@ -64,3 +65,4 @@ def test_settings_roundtrip_and_invalid_bindings(tmp_path):
     assert Settings.load(path) == settings
     path.write_text('{"keys": {"light": "invalid"}, "quality": "broken"}', encoding="utf-8")
     assert Settings.load(path) == Settings()
+    pygame.quit()

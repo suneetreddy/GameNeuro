@@ -63,6 +63,7 @@ class Game:
     def sync_audio(self):
         self.audio.volume = self.settings.master_volume * self.settings.effects_volume
         self.audio.muted = self.settings.muted
+        self.audio.set_music_volume(self.settings.master_volume * self.settings.music_volume)
 
     def key_code(self, name):
         return pygame.key.key_code(self.settings.keys[name])
@@ -355,6 +356,8 @@ class Game:
         if audio_state != self.last_audio_state:
             if self.match.phase == MatchPhase.COUNTDOWN:
                 self.audio.play("round")
+            elif self.match.phase == MatchPhase.FINISHED:
+                self.audio.play("victory")
             elif self.match.phase == MatchPhase.RESULT:
                 self.audio.play("ko" if any(f.health <= 0 for f in self.match.fighters) else "round")
             for combat in self.match.combatants:
@@ -403,6 +406,7 @@ class Game:
 
     def run(self):
         self.match.intro = True
+        self.audio.start_music(self.settings.master_volume * self.settings.music_volume)
         try:
             while self.running:
                 dt = min(self.clock.tick(FPS)/1000, .1)
