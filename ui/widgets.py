@@ -26,8 +26,9 @@ class Interface:
 
     def button(self, surface, rect, label, action, dt, active=False):
         r = pygame.Rect(rect)
+        focused = len(self.buttons) == getattr(self, "focus", -1)
         self.buttons.append((r, action))
-        hovered = r.collidepoint(getattr(self, "pointer", pygame.mouse.get_pos())) or active
+        hovered = r.collidepoint(getattr(self, "pointer", pygame.mouse.get_pos())) or active or focused
         value = self.amount.get(action, 0.0)
         value += (float(hovered)-value)*min(1, dt*12)
         self.amount[action] = value

@@ -30,6 +30,8 @@ class Movement:
     standing_height: float = 175.0
     crouching_height: float = 115.0
     landing_duration: float = 0.16
+    acceleration: float = 0.0
+    braking: float = 0.0
 
 
 @dataclass
@@ -47,6 +49,7 @@ class Fighter:
     moving: int = 0
     health: int = 100
     stamina: int = 100
+    velocity_x: float = 0.0
 
     @property
     def grounded(self):
@@ -65,7 +68,18 @@ class Fighter:
         was_grounded = self.grounded
         self.crouching = bool(crouch and was_grounded)
         self.moving = 0 if self.crouching else direction
-        self.x += self.moving * self.movement.speed * dt
+        target = self.moving * self.movement.speed
+        rate = self.movement.acceleration if direction and not self.crouching else self.movement.braking
+        if rate > 0:
+            old = self.velocity_x
+            change = max(-rate*dt, min(rate*dt, target-old))
+            self.velocity_x += change
+            # Integrate the ramp and any remaining time at the target speed.
+            ramp = min(dt, abs(target-old)/rate)
+            self.x += (old+self.velocity_x)*.5*ramp + target*(dt-ramp)
+        else:
+            self.velocity_x = target
+            self.x += target * dt
         if jump and was_grounded and not self.crouching:
             self.velocity_y = self.movement.jump_velocity
         if self.velocity_y or self.elevation > 0:
@@ -92,7 +106,10 @@ class Fighter:
             self.animation_time += dt
 
     def clamp(self, left, right):
-        self.x = max(left + self.movement.half_width, min(right - self.movement.half_width, self.x))
+        bounded = max(left + self.movement.half_width, min(right - self.movement.half_width, self.x))
+        if bounded != self.x:
+            self.velocity_x = 0
+        self.x = bounded
 
 
 def resolve_pair(left_fighter, right_fighter, left_bound, right_bound):

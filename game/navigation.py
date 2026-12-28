@@ -11,6 +11,8 @@ class State(Enum):
     PAUSE = auto()
     RESULTS = auto()
     ANALYTICS = auto()
+    CONTROLS = auto()
+    ABOUT = auto()
 
 
 class Navigation:
@@ -24,6 +26,10 @@ class Navigation:
             self.state = State.SELECT
         elif action == "help":
             self.state = State.HELP
+        elif action == "controls":
+            self.state = State.CONTROLS
+        elif action == "about":
+            self.state = State.ABOUT
         elif action == "analytics":
             self.state = State.ANALYTICS
         elif action == "settings":
@@ -42,7 +48,9 @@ class Navigation:
         elif action == "restart":
             self.state = State.ARENA
         elif action == "back":
-            if self.state == State.SETTINGS:
+            if self.state == State.CONTROLS:
+                self.state = State.SETTINGS
+            elif self.state == State.SETTINGS:
                 self.state = self.settings_return
             elif self.state == State.PAUSE:
                 self.state = State.ARENA

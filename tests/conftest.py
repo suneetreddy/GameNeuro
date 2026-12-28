@@ -15,3 +15,4 @@ def isolated_analytics_database(tmp_path, monkeypatch):
         original(self, path if path is not None else tmp_path / "gameplay.sqlite3")
 
     monkeypatch.setattr(Database, "__init__", initialize)
+    monkeypatch.setattr("game.config.settings_path", lambda: tmp_path / "settings.json")

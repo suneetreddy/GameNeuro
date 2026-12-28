@@ -64,7 +64,8 @@ class Match:
         self.player = Fighter(340, FIGHTERS[self.selected])
         self.opponent = Fighter(940, FIGHTERS[1-self.selected], facing=-1)
         for fighter in self.fighters:
-            fighter.movement = replace(fighter.movement, speed=fighter.movement.speed * fighter.spec.speed_scale)
+            fighter.movement = replace(fighter.movement, speed=fighter.movement.speed * fighter.spec.speed_scale,
+                                       acceleration=2800, braking=3600)
         self.combatants = [Combat(), Combat()]
         self.remaining = ROUND_SECONDS
         self.phase = MatchPhase.COUNTDOWN if self.intro else MatchPhase.FIGHT
@@ -140,12 +141,15 @@ class Match:
                 if combat.request(fighter, cmd.action) and before != combat.phase:
                     activations[index] = cmd.action
                     if cmd.action == Action.DODGE:
+                        combat.dodge_direction = cmd.direction or -fighter.facing
                         self.stats[0 if fighter is self.player else 1].dodges += 1
             locked = combat.phase != CombatPhase.READY
             direction = 0 if locked else cmd.direction
+            if locked or cmd.crouch:
+                fighter.velocity_x = 0
             fighter.update(dt, direction, cmd.jump and not locked, cmd.crouch and not locked)
             if combat.phase == CombatPhase.DODGE:
-                fighter.x -= fighter.facing * 370 * dt
+                fighter.x += combat.dodge_direction * 370 * dt
             fighter.x += combat.push * dt
             combat.push *= max(0, 1-10*dt)
         resolve_pair(*self.fighters, LEFT_BOUND, RIGHT_BOUND)
@@ -182,7 +186,7 @@ class Match:
             self.remaining = max(0, self.remaining) if self.remaining > 1e-8 else 0
             self.end_round()
 
-    def update(self, dt, direction=0, jump=False, crouch=False, action=Action.NONE):
+    def update(self, dt, direction=0, jump=False, crouch=False, action=Action.NONE, edge_actions=False):
         if dt <= 0:
             return
         self.accumulator += dt
@@ -190,4 +194,4 @@ class Match:
         while self.accumulator + 1e-10 >= STEP:
             self.step(STEP, command)
             self.accumulator -= STEP
-            command = Command(direction, False, crouch, action)
+            command = Command(direction, False, crouch, Action.NONE if edge_actions and action != Action.BLOCK else action)

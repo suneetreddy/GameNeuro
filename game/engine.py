@@ -14,6 +14,8 @@ from game.match import MatchPhase
 from ai.opponent import DIFFICULTIES
 from game.audio import SoundEffects
 from ai.model_store import load_model
+from game.input import InputBuffer
+from game.config import DEFAULT_KEYS
 
 
 class Game:
@@ -21,7 +23,12 @@ class Game:
         pygame.init()
         self.audio = SoundEffects()
         pygame.display.set_caption("GameNeuro | Cyberpunk Fighters")
-        self.settings = Settings()
+        self.settings = Settings.load()
+        self.sync_audio()
+        self.input_buffer = InputBuffer()
+        self.binding = None
+        self.binding_message = ""
+        self.focus = -1
         self.set_display()
         self.canvas = pygame.Surface((WIDTH, HEIGHT))
         self.clock = pygame.time.Clock()
@@ -51,6 +58,13 @@ class Game:
         self.running = True
         self.last_audio_state = None
         self.last_event_time = None
+
+    def sync_audio(self):
+        self.audio.volume = self.settings.master_volume * self.settings.effects_volume
+        self.audio.muted = self.settings.muted
+
+    def key_code(self, name):
+        return pygame.key.key_code(self.settings.keys[name])
 
     def set_display(self):
         flags = pygame.FULLSCREEN if self.settings.fullscreen else pygame.RESIZABLE
@@ -82,6 +96,18 @@ class Game:
             self.settings.show_fps = not self.settings.show_fps
         elif action == "scanlines":
             self.settings.scanlines = not self.settings.scanlines
+        elif action == "quality":
+            levels = ("Low", "Medium", "High")
+            self.settings.quality = levels[(levels.index(self.settings.quality)+1) % 3]
+        elif action == "reset_keys":
+            self.settings.keys = DEFAULT_KEYS.copy()
+            self.binding_message = "Defaults restored"
+        elif action and action.startswith("bind_"):
+            self.binding = action[5:]
+            self.binding_message = "Press a key, or Esc to cancel"
+        elif action in ("master_volume", "music_volume", "effects_volume"):
+            value = getattr(self.settings, action)
+            setattr(self.settings, action, next((v for v in (0, .25, .5, .75, 1) if v > value), 0))
         elif action == "difficulty":
             levels = list(DIFFICULTIES)
             self.difficulty = levels[(levels.index(self.difficulty)+1) % len(levels)]
@@ -89,10 +115,10 @@ class Game:
             modes = ("Classic", "Learning", "Adaptive")
             self.ai_mode = modes[(modes.index(self.ai_mode)+1) % len(modes)]
         elif action == "mute":
-            self.audio.muted = not self.audio.muted
+            self.settings.muted = not self.settings.muted
         elif action == "volume":
             levels = (0, .25, .5, .75, 1)
-            self.audio.volume = next((v for v in levels if v > self.audio.volume), 0)
+            self.settings.effects_volume = next((v for v in levels if v > self.settings.effects_volume), 0)
         elif action:
             if action in ("confirm", "restart"):
                 self.finish_telemetry(False)
@@ -109,6 +135,16 @@ class Game:
             if action in ("pause", "back", "menu"):
                 self.jump_requested = False
             self.nav.dispatch(action)
+        if action in ("fullscreen", "fps", "scanlines", "quality", "mute", "volume", "master_volume",
+                      "music_volume", "effects_volume", "reset_keys"):
+            self.sync_audio()
+            self.settings.save()
+        if self.nav.state != State.ARENA or action in ("confirm", "restart", "resume"):
+            self.input_buffer.clear()
+            self.jump_requested = False
+        if action != "bind_" and self.nav.state != State.CONTROLS:
+            self.binding = None
+        self.focus = -1
 
     def finish_telemetry(self, completed):
         if not self.collector:
@@ -129,17 +165,36 @@ class Game:
             if event.type == pygame.QUIT:
                 self.running = False
             elif event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_F3:
+                if self.binding:
+                    if event.key == pygame.K_ESCAPE:
+                        self.binding_message = "Binding cancelled"
+                    elif self.settings.bind(self.binding, event.key):
+                        self.settings.save()
+                        self.binding_message = "Binding saved"
+                    else:
+                        self.binding_message = "Key already used or reserved"
+                    self.binding = None
+                elif event.key == pygame.K_F3:
                     self.debug = not self.debug
                 elif event.key == pygame.K_ESCAPE:
                     if self.nav.state == State.MENU:
                         self.running = False
                     else:
                         self.action("back")
-                elif self.nav.state == State.ARENA and event.key in (pygame.K_w, pygame.K_UP):
-                    self.jump_requested = True
+                elif self.nav.state == State.ARENA:
+                    if event.key == self.key_code("jump") or (event.key == pygame.K_UP and self.settings.keys["jump"] == "w"):
+                        self.jump_requested = True
+                    for name, action in (("light", Action.LIGHT), ("heavy", Action.HEAVY),
+                                         ("special", Action.SPECIAL), ("dodge", Action.DODGE)):
+                        if event.key == self.key_code(name):
+                            self.input_buffer.press(action)
+                elif event.key in (pygame.K_TAB, pygame.K_UP, pygame.K_DOWN) and self.ui.buttons:
+                    step = -1 if event.key == pygame.K_UP else 1
+                    self.focus = (self.focus + step) % len(self.ui.buttons)
                 elif event.key == pygame.K_RETURN:
-                    if self.nav.state == State.MENU:
+                    if 0 <= self.focus < len(self.ui.buttons):
+                        self.action(self.ui.buttons[self.focus][1])
+                    elif self.nav.state == State.MENU:
                         self.action("play")
                     elif self.nav.state == State.SELECT:
                         self.action("confirm")
@@ -162,6 +217,7 @@ class Game:
             self.city.draw(s, self.time, self.settings.scanlines)
         # Hover uses the same coordinates as clicks on resized displays.
         u.pointer = self.logical_pos(pygame.mouse.get_pos())
+        u.focus = self.focus
         label = lambda t,p,z=20,c=WHITE: u.label(s,t,p,z,c)
         button = lambda r,t,a,active=False: u.button(s,r,t,a,dt,active)
         if state == State.MENU:
@@ -170,8 +226,8 @@ class Game:
             label("GameNeuro", (91,171), 72)
             label("CYBERPUNK FIGHTERS", (96,260), 30, PINK)
             label("Fight. Learn. Adapt. Evolve.", (97,310), 20, SILVER)
-            for i,(title,act) in enumerate((("Play","play"),("Analytics","analytics"),("How to Play","help"),("Settings","settings"),("Exit","exit"))):
-                button((98,342+i*58,395,48),title,act)
+            for i,(title,act) in enumerate((("Play","play"),("Analytics","analytics"),("How to Play","help"),("Settings","settings"),("About","about"),("Exit","exit"))):
+                button((98,342+i*48,395,42),title,act)
         elif state == State.ANALYTICS:
             self.dashboard.draw(s, u, dt)
         elif state == State.SELECT:
@@ -231,17 +287,41 @@ class Game:
             for i,(t,a) in enumerate((("Resume","resume"),("Restart","restart"),("Settings","settings"),("Main Menu","menu"))):
                 button((435,225+i*75,410,55),t,a)
         elif state == State.SETTINGS:
-            u.panel(s,(360,85,560,550))
-            label("SETTINGS",(400,115),38,CYAN)
-            for i,(name,act,on) in enumerate((("Fullscreen","fullscreen",self.settings.fullscreen),("FPS counter","fps",self.settings.show_fps),("Scanlines","scanlines",self.settings.scanlines))):
-                button((400,195+i*75,480,54),f"{name}  /  {'ON' if on else 'OFF'}",act)
-            button((400,420,230,54),f"Audio / {'OFF' if self.audio.muted else 'ON'}","mute")
-            button((640,420,240,54),f"Vol / {self.audio.volume:.0%}","volume")
-            button((400,520,240,50),"Back","back")
+            u.panel(s,(310,55,660,610))
+            label("SETTINGS",(350,80),38,CYAN)
+            options = (("Fullscreen", "fullscreen", self.settings.fullscreen), ("FPS counter", "fps", self.settings.show_fps),
+                       ("Scanlines", "scanlines", self.settings.scanlines))
+            for i,(name,act,on) in enumerate(options):
+                button((350,140+i*48,580,42),f"{name} / {'ON' if on else 'OFF'}",act)
+            button((350,284,580,42),f"Graphics / {self.settings.quality}","quality")
+            for i,(name,act) in enumerate((("Master", "master_volume"),("Music", "music_volume"),("Effects", "effects_volume"))):
+                button((350,332+i*48,580,42),f"{name} / {getattr(self.settings, act):.0%}",act)
+            button((350,476,280,42),f"Mute / {'ON' if self.audio.muted else 'OFF'}","mute")
+            button((640,476,290,42),"Controls","controls")
+            button((350,565,280,46),"Back","back")
+        elif state == State.CONTROLS:
+            u.panel(s,(310,35,660,650))
+            label("CONTROLS",(350,55),38,CYAN)
+            for i,(name,key) in enumerate(self.settings.keys.items()):
+                button((350,105+i*48,580,42),f"{name.title()} / {key.upper()}",f"bind_{name}")
+            label(self.binding_message,(350,545),18,PINK)
+            button((350,580,280,44),"Reset","reset_keys")
+            button((640,580,290,44),"Back","back")
+        elif state == State.ABOUT:
+            u.panel(s,(280,130,720,440))
+            label("ABOUT / GAMENEURO",(320,160),38,CYAN)
+            label("An original Python and Pygame fighting game.",(320,245),24,WHITE)
+            label("Procedural art and audio • Local analytics",(320,300),20,SILVER)
+            button((320,490,240,48),"Back","back")
         elif state == State.HELP:
             u.panel(s,(250,95,780,530))
             label("HOW TO PLAY",(292,125),38,CYAN)
-            for i,line in enumerate(("Choose a fighter and difficulty.","A / D or Left / Right: move.","W or Up: jump. S or Down: crouch.","J: punch   K: kick   U: special","Hold L: block   Space: dodge","F3: debug overlay. Esc: pause or return.")):
+            k = {a: key.upper() for a, key in self.settings.keys.items()}
+            for i,line in enumerate(("Choose a fighter and difficulty.",f"{k['left']} / {k['right']}: move.",
+                                     f"{k['jump']}: jump. {k['crouch']}: crouch.",
+                                     f"{k['light']}: light   {k['heavy']}: heavy   {k['special']}: special",
+                                     f"Hold {k['block']}: block   {k['dodge']}: dodge",
+                                     "Chain light, light, heavy. F3: debug. Esc: pause.")):
                 label(line,(292,200+i*44),20,SILVER)
             button((292,535,210,48),"Back","back")
         if state != State.ARENA:
@@ -255,13 +335,14 @@ class Game:
             return
         if keys is None:
             keys = pygame.key.get_pressed()
-        left = keys[pygame.K_a] or keys[pygame.K_LEFT]
-        right = keys[pygame.K_d] or keys[pygame.K_RIGHT]
-        crouch = keys[pygame.K_s] or keys[pygame.K_DOWN]
-        action = next((a for key,a in ((pygame.K_l,Action.BLOCK),(pygame.K_SPACE,Action.DODGE),
-                      (pygame.K_u,Action.SPECIAL),(pygame.K_k,Action.HEAVY),(pygame.K_j,Action.LIGHT))
-                      if keys[key]), Action.NONE)
-        self.match.update(dt, int(bool(right))-int(bool(left)), self.jump_requested, crouch, action)
+        left = keys[self.key_code("left")] or (self.settings.keys["left"] == "a" and keys[pygame.K_LEFT])
+        right = keys[self.key_code("right")] or (self.settings.keys["right"] == "d" and keys[pygame.K_RIGHT])
+        crouch = keys[self.key_code("crouch")] or (self.settings.keys["crouch"] == "s" and keys[pygame.K_DOWN])
+        action = Action.NONE
+        if self.match.accumulator + dt >= 1/120:
+            action = self.input_buffer.consume(dt, self.match.combatants[0], self.match.player,
+                                               keys[self.key_code("block")])
+        self.match.update(dt, int(bool(right))-int(bool(left)), self.jump_requested, crouch, action, edge_actions=True)
         audio_state = (self.match.phase, tuple((c.phase,c.attack) for c in self.match.combatants))
         if audio_state != self.last_audio_state:
             if self.match.phase == MatchPhase.COUNTDOWN:

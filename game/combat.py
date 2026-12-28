@@ -50,6 +50,13 @@ BLOCK_COST = 5.0
 BLOCK_DRAIN = 8.0
 REGEN_RATE = 18.0
 REGEN_DELAY = .65
+COMBO_WINDOW = .75
+COMBO_LINKS = {(Action.LIGHT, Action.LIGHT), (Action.LIGHT, Action.HEAVY),
+               (Action.HEAVY, Action.SPECIAL)}
+
+
+def combo_scale(count):
+    return max(.6, 1 - .1 * max(0, count-1))
 
 
 @dataclass(frozen=True)
@@ -74,6 +81,10 @@ class Combat:
     push: float = 0
     hit: bool = False
     cooldowns: dict = field(default_factory=dict)
+    dodge_direction: int = 0
+    last_hit: Action | None = None
+    combo_count: int = 0
+    combo_left: float = 0
 
     @property
     def invulnerable(self):
@@ -111,6 +122,9 @@ class Combat:
         return True
 
     def tick(self, fighter, dt, blocking=False):
+        self.combo_left = max(0, self.combo_left-dt)
+        if not self.combo_left:
+            self.combo_count, self.last_hit = 0, None
         for action in self.cooldowns:
             self.cooldowns[action] = max(0, self.cooldowns[action] - dt)
         self.regen_delay = max(0, self.regen_delay - dt)
@@ -160,6 +174,7 @@ class Combat:
         self.push = push
         self.stun_left = stun
         self.phase = CombatPhase.KO if fighter.health <= 0 else CombatPhase.STUN
+        self.combo_count, self.combo_left, self.last_hit = 0, 0, None
 
 
 def hurtbox(fighter):
@@ -173,6 +188,7 @@ class CombatEvent:
     attacker: int
     defender: int
     damage: float = 0
+    combo: int = 0
 
 
 def resolve_hits(fighters, combatants):
@@ -188,10 +204,13 @@ def resolve_hits(fighters, combatants):
             if combat.attack == Action.HEAVY:
                 damage *= fighter.spec.heavy_scale
             blocked = defense.phase == CombatPhase.BLOCK and target.stamina >= BLOCK_COST
-            hits.append((i, j, attack, damage, blocked, fighter.facing, fighter.spec.impact_scale))
+            count = (combat.combo_count+1 if combat.combo_left > 0 and
+                     (combat.last_hit, combat.attack) in COMBO_LINKS else 1)
+            damage *= combo_scale(count)
+            hits.append((i, j, attack, damage, blocked, fighter.facing, fighter.spec.impact_scale, count, combat.attack))
             combat.hit = True
     events = []
-    for i, j, attack, damage, blocked, facing, impact in hits:
+    for i, j, attack, damage, blocked, facing, impact, count, action in hits:
         target, defense = fighters[j], combatants[j]
         previous_health = target.health
         if blocked:
@@ -203,6 +222,12 @@ def resolve_hits(fighters, combatants):
                 defense.receive(target, 0, 0, 0)
         else:
             defense.receive(target, damage, attack.stun, facing * attack.knockback * impact)
+        if not blocked:
+            combatants[i].combo_count = count
+            combatants[i].combo_left = COMBO_WINDOW
+            combatants[i].last_hit = action
+        else:
+            combatants[i].combo_count, combatants[i].combo_left, combatants[i].last_hit = 0, 0, None
         actual_damage = min(damage, previous_health)
-        events.append(CombatEvent("block" if blocked else "hit", i, j, actual_damage))
+        events.append(CombatEvent("block" if blocked else "hit", i, j, actual_damage, 0 if blocked else count))
     return events
