@@ -31,9 +31,11 @@ class Statistics:
 
 
 class Match:
-    def __init__(self, selected=0, difficulty="Normal", seed=0, ai_enabled=False, intro=False):
+    def __init__(self, selected=0, difficulty="Normal", seed=0, ai_enabled=False, intro=False,
+                 ai_mode="Classic", learner=None):
         self.difficulty, self.seed = difficulty, seed
         self.ai_enabled, self.intro = ai_enabled, intro
+        self.ai_mode, self.learner = ai_mode, learner
         self.reset(selected)
 
     @property
@@ -67,6 +69,18 @@ class Match:
         self.phase = MatchPhase.COUNTDOWN if self.intro else MatchPhase.FIGHT
         self.phase_left = 3.0 if self.intro else 0
         self.ai = RuleOpponent(self.difficulty, self.seed + self.round_number - 1)
+        self.active_mode = "Classic"
+        if self.ai_enabled and self.learner is not None and self.ai_mode in ("Learning", "Adaptive"):
+            from ai.learning_opponent import LearningOpponent
+            from ai.adaptive_opponent import AdaptiveOpponent
+            from ai.behaviour_tracker import BehaviourTracker
+            if self.ai_mode == "Adaptive":
+                tracker = BehaviourTracker()
+                self.attach_tracker(0, tracker)
+                self.ai = AdaptiveOpponent(self.learner, tracker, self.difficulty)
+            else:
+                self.ai = LearningOpponent(self.learner, self.difficulty)
+            self.active_mode = self.ai_mode
 
     def observation(self, index):
         a, b = self.fighters[index], self.fighters[1-index]

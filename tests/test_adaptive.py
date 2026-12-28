@@ -1,9 +1,10 @@
 from ai.actions import Decision
+from dataclasses import replace
 from ai.adaptive_opponent import AdaptiveOpponent
 from ai.behaviour_tracker import BehaviourTracker
 from ai.learning_opponent import LearningOpponent
 from ai.q_learning import QLearner
-from game.combat import Action
+from game.combat import Action, CombatPhase
 from game.match import Match, STEP
 from training.evaluate import evaluate
 from training.train import train
@@ -27,7 +28,7 @@ def test_adaptive_adjustment_and_frozen_policy():
     learner = QLearner()
     ai = AdaptiveOpponent(learner, tracker)
     obs = Match().observation(1)
-    ai.select(obs)
+    ai.select(replace(obs, distance=90, enemy_phase=CombatPhase.STARTUP))
     assert ai.adjustments[Decision.BLOCK] == .75
     assert not learner.table
     assert isinstance(LearningOpponent(learner).update(.3, obs).direction, int)

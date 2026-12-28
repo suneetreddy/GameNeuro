@@ -12,6 +12,7 @@ from game.combat import Action
 from game.match import MatchPhase
 from ai.opponent import DIFFICULTIES
 from game.audio import SoundEffects
+from ai.model_store import load_model
 
 
 class Game:
@@ -29,6 +30,15 @@ class Game:
         self.arena = ArenaScene()
         self.match = Match(ai_enabled=True)
         self.difficulty = "Normal"
+        self.ai_mode = "Classic"
+        self.learner = None
+        self.model_warning = None
+        try:
+            from pathlib import Path
+            model = Path(__file__).resolve().parent.parent / "models" / "agent.npz"
+            self.learner, _ = load_model(model)
+        except ValueError as exc:
+            self.model_warning = str(exc)
         self.debug = False
         self.hud = Hud(self.ui)
         self.jump_requested = False
@@ -68,6 +78,9 @@ class Game:
         elif action == "difficulty":
             levels = list(DIFFICULTIES)
             self.difficulty = levels[(levels.index(self.difficulty)+1) % len(levels)]
+        elif action == "ai_mode":
+            modes = ("Classic", "Learning", "Adaptive")
+            self.ai_mode = modes[(modes.index(self.ai_mode)+1) % len(modes)]
         elif action == "mute":
             self.audio.muted = not self.audio.muted
         elif action == "volume":
@@ -76,6 +89,8 @@ class Game:
         elif action:
             if action in ("confirm", "restart"):
                 self.match.difficulty = self.difficulty
+                self.match.ai_mode = self.ai_mode
+                self.match.learner = self.learner
                 self.match.reset(self.nav.selected)
                 self.jump_requested = False
             if action in ("pause", "back", "menu"):
@@ -141,11 +156,17 @@ class Game:
                 button((x+24,514,480,42),"Selected" if self.nav.selected == i else "Select",f"select{i}",self.nav.selected == i)
             label(FIGHTERS[self.nav.selected].description,(94,585),18,SILVER)
             button((490,625,300,48),f"AI / {self.difficulty}","difficulty")
+            button((310,625,170,48),self.ai_mode,"ai_mode")
+            if self.model_warning and self.ai_mode != "Classic":
+                label("Model unavailable: Classic fallback", (490, 603), 16, PINK)
             button((90,625,210,48),"Back","back")
             button((930,625,260,48),"Confirm","confirm")
         elif state == State.ARENA:
             self.arena.draw(s,self.city,self.match,self.settings.scanlines,u)
             self.hud.draw(s,self.match)
+            label(f"AI / {self.match.active_mode}", (790, 112), 16, CYAN)
+            if self.match.active_mode != self.match.ai_mode:
+                label("Model unavailable", (950, 112), 16, PINK)
             if self.match.phase != MatchPhase.FIGHT:
                 if self.match.phase == MatchPhase.COUNTDOWN:
                     import math
@@ -244,10 +265,19 @@ class Game:
         ai = self.match.ai
         fighter = self.match.opponent
         combat = self.match.combatants[1]
-        lines = (f"AI {ai.state.value} / {ai.command.action.value} / {self.difficulty}",
+        state = ai.state.value if hasattr(ai.state, "value") else ai.state
+        lines = [f"{self.match.active_mode} / {state} / {self.difficulty}",
                  f"Distance {abs(fighter.x-self.match.player.x):.0f}  HP {fighter.health:.0f}  STA {fighter.stamina:.0f}",
-                 f"Attack cooldown {max((combat.cooldowns.get(a, 0) for a in ATTACKS), default=0):.2f}s")
-        self.ui.panel(surface,(20,120,460,92))
+                 f"Attack cooldown {max((combat.cooldowns.get(a, 0) for a in ATTACKS), default=0):.2f}s",
+                 f"Model {'available' if self.learner is not None else 'unavailable'}"]
+        if hasattr(ai, "encoded"):
+            lines.extend((f"State {ai.encoded} / {ai.selected.name if ai.selected is not None else '-'}",
+                          "Available " + ", ".join(a.name for a in ai.available),
+                          "Q " + " ".join(f"{a.name}:{v:.1f}" for a, v in ai.q_values.items())))
+        if hasattr(ai, "tracker"):
+            lines.append(f"Player {ai.tracker.classification} / " +
+                         " ".join(f"{a.name}:+{v}" for a, v in ai.adjustments.items()))
+        self.ui.panel(surface,(20,120,720, 12 + 25*len(lines)))
         for i,line in enumerate(lines):
             self.ui.label(surface,line,(30,125+i*26),18,CYAN)
 

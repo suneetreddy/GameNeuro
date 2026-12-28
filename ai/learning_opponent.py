@@ -18,7 +18,7 @@ class LearningOpponent:
         self.q_values = {}
         self.adjustments = {}
 
-    def adjust(self):
+    def adjust(self, obs):
         return {}
 
     def select(self, obs):
@@ -26,7 +26,7 @@ class LearningOpponent:
         self.available = valid_decisions(obs)
         row = self.learner.table.get(self.encoded)
         self.q_values = {a: float(row[a]) if row is not None else 0.0 for a in self.available}
-        self.adjustments = self.adjust()
+        self.adjustments = self.adjust(obs)
         # Prefer a useful legal action when values tie or the state was unseen.
         preferred = (Decision.APPROACH if obs.distance >= 110 else Decision.PUNCH)
         self.selected = max(self.available, key=lambda a: (
