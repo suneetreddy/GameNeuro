@@ -45,6 +45,8 @@ class Collector:
         self.events = Counter({"match_start": 1, "round_start": 1})
         self.round_number = 1
         self.evaded = set()
+        self.last_attack = None
+        self.repeated = 0
 
     def step(self, match, dt, activations, events, attacks, spent, evaded, decision):
         self.time += dt
@@ -59,6 +61,9 @@ class Collector:
             c["stamina"] += spent[i]
             if action is not None:
                 c[action.value] += 1
+                if i == 0 and action in ATTACKS:
+                    self.repeated += int(action == self.last_attack)
+                    self.last_attack = action
                 self.events["attack_activation" if action in ATTACKS else action.value + "_activation"] += 1
                 self.evaded.discard(i)
         for i in evaded:
@@ -111,7 +116,7 @@ class Collector:
         self.events["missed_attack"] = max(0, attacks - c["hits"] - c["blocked"])
         summary = (style, attacks, c["block"] + c["dodge"], self.moves["toward"],
                    self.moves["away"], self.moves["still"],
-                   max(0, max(c[a.value] for a in ATTACK_NAMES)-1))
+                   self.repeated)
         record = (self.id, self.timestamp, *self.fighters, self.mode, self.difficulty, self.time,
                   ("player" if match.winner == 0 else "opponent" if match.winner == 1 else None)
                   if completed else None, match.wins[0], match.wins[1],

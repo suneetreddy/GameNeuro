@@ -26,6 +26,8 @@ class Game:
         self.canvas = pygame.Surface((WIDTH, HEIGHT))
         self.clock = pygame.time.Clock()
         self.nav = Navigation()
+        from analytics.dashboard import Dashboard
+        self.dashboard = Dashboard()
         self.ui = Interface()
         self.city = City()
         self.arena = ArenaScene()
@@ -71,6 +73,8 @@ class Game:
             self.audio.play("menu")
         if action == "exit":
             self.running = False
+        elif action and action.startswith("analytics_"):
+            self.dashboard.action(action)
         elif action == "fullscreen":
             self.settings.fullscreen = not self.settings.fullscreen
             self.set_display()
@@ -166,8 +170,10 @@ class Game:
             label("GameNeuro", (91,171), 72)
             label("CYBERPUNK FIGHTERS", (96,260), 30, PINK)
             label("Fight. Learn. Adapt. Evolve.", (97,310), 20, SILVER)
-            for i,(title,act) in enumerate((("Play","play"),("How to Play","help"),("Settings","settings"),("Exit","exit"))):
-                button((98,360+i*60,395,48),title,act)
+            for i,(title,act) in enumerate((("Play","play"),("Analytics","analytics"),("How to Play","help"),("Settings","settings"),("Exit","exit"))):
+                button((98,342+i*58,395,48),title,act)
+        elif state == State.ANALYTICS:
+            self.dashboard.draw(s, u, dt)
         elif state == State.SELECT:
             label("02 / FIGHTER SELECT", (65,38), 30, CYAN)
             for i,spec in enumerate(FIGHTERS):

@@ -10,6 +10,7 @@ class State(Enum):
     HELP = auto()
     PAUSE = auto()
     RESULTS = auto()
+    ANALYTICS = auto()
 
 
 class Navigation:
@@ -23,6 +24,8 @@ class Navigation:
             self.state = State.SELECT
         elif action == "help":
             self.state = State.HELP
+        elif action == "analytics":
+            self.state = State.ANALYTICS
         elif action == "settings":
             self.settings_return = self.state
             self.state = State.SETTINGS
