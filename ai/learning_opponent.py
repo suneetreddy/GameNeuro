@@ -30,7 +30,7 @@ class LearningOpponent:
         self.adjustments = self.adjust(obs)
         # Prefer a useful legal action when values tie or the state was unseen.
         if obs.enemy_phase in (CombatPhase.STARTUP, CombatPhase.ACTIVE) and obs.distance < 155:
-            preferences = (Decision.BLOCK, Decision.DODGE, Decision.PUNCH)
+            preferences = (Decision.DODGE, Decision.PUNCH, Decision.BLOCK)
         elif obs.distance >= 110:
             preferences = (Decision.APPROACH, Decision.SPECIAL, Decision.KICK)
         elif obs.stamina < 20:

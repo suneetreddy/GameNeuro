@@ -1,7 +1,7 @@
 """Compact, versioned observations for tabular learning."""
-from game.combat import CombatPhase
+from game.combat import Action, CombatPhase
 
-STATE_VERSION = 1
+STATE_VERSION = 2
 DIMENSIONS = (3, 2, 3, 3, 3, 3, 3, 3)
 STATE_COUNT = 4374
 
@@ -20,8 +20,10 @@ def combat_band(phase):
 
 def encode(obs):
     distance = 0 if obs.distance < 100 else 1 if obs.distance < 240 else 2
-    boundary = 0 if obs.x < 210 else 2 if obs.x > 1070 else 1
-    features = (distance, int(obs.toward > 0), resource_band(obs.health),
+    # Mirror the arena when facing left so both sides share learned states.
+    relative_x = obs.x if obs.toward > 0 else 1280-obs.x
+    boundary = 0 if relative_x < 210 else 2 if relative_x > 1070 else 1
+    features = (distance, int(Action.SPECIAL in obs.available), resource_band(obs.health),
                 resource_band(obs.enemy_health), resource_band(obs.stamina),
                 combat_band(obs.enemy_phase), combat_band(obs.phase), boundary)
     state = 0
