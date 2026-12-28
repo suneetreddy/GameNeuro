@@ -1,8 +1,8 @@
 [
   {
     "seed": 42,
-    "training_seconds": 0.9044734999770299,
-    "evaluation_seconds": 3.921860900009051,
+    "training_seconds": 4.716000100015663,
+    "evaluation_seconds": 27.901950099971145,
     "states": 225,
     "coverage": 0.051440329218107,
     "policies": {
@@ -14,7 +14,7 @@
         "damage_dealt": 41.16166666666666,
         "damage_received": 79.43666666666667,
         "duration": 14.196944444444444,
-        "decision_ms": 0.003877603417654943
+        "decision_ms": 0.04010356814917766
       },
       "classic": {
         "n": 30,
@@ -24,7 +24,7 @@
         "damage_dealt": 78.19250000000001,
         "damage_received": 48.63666666666667,
         "duration": 12.244166666666665,
-        "decision_ms": 0.0031833226482073465
+        "decision_ms": 0.021183343293766182
       },
       "learning": {
         "n": 30,
@@ -34,7 +34,7 @@
         "damage_dealt": 76.83291666666668,
         "damage_received": 47.281666666666666,
         "duration": 14.007222222222222,
-        "decision_ms": 0.013736650968591372
+        "decision_ms": 0.07356001685063045
       },
       "adaptive": {
         "n": 30,
@@ -44,14 +44,14 @@
         "damage_dealt": 73.70708333333333,
         "damage_received": 51.2775,
         "duration": 14.92222222222222,
-        "decision_ms": 0.015346667108436426
+        "decision_ms": 0.09028000834708412
       }
     }
   },
   {
     "seed": 142,
-    "training_seconds": 0.8206900000805035,
-    "evaluation_seconds": 3.897227199980989,
+    "training_seconds": 5.774273999966681,
+    "evaluation_seconds": 23.478766900021583,
     "states": 231,
     "coverage": 0.05281207133058985,
     "policies": {
@@ -63,7 +63,7 @@
         "damage_dealt": 45.42375,
         "damage_received": 78.93541666666667,
         "duration": 14.67611111111111,
-        "decision_ms": 0.004052453177217
+        "decision_ms": 0.036090618645770886
       },
       "classic": {
         "n": 30,
@@ -73,7 +73,7 @@
         "damage_dealt": 77.16666666666667,
         "damage_received": 51.735,
         "duration": 12.426388888888887,
-        "decision_ms": 0.003116670995950699
+        "decision_ms": 0.010306683058540026
       },
       "learning": {
         "n": 30,
@@ -83,7 +83,7 @@
         "damage_dealt": 81.44333333333333,
         "damage_received": 47.32166666666667,
         "duration": 14.322499999999998,
-        "decision_ms": 0.013933330774307251
+        "decision_ms": 0.04988666623830795
       },
       "adaptive": {
         "n": 30,
@@ -93,14 +93,14 @@
         "damage_dealt": 78.97166666666666,
         "damage_received": 45.935833333333335,
         "duration": 14.355277777777777,
-        "decision_ms": 0.015283321651319662
+        "decision_ms": 0.07128998404368758
       }
     }
   },
   {
     "seed": 242,
-    "training_seconds": 0.8082593000726774,
-    "evaluation_seconds": 3.6371805999660864,
+    "training_seconds": 5.5359327000333,
+    "evaluation_seconds": 23.758388999965973,
     "states": 242,
     "coverage": 0.055326931870141746,
     "policies": {
@@ -112,7 +112,7 @@
         "damage_dealt": 41.555416666666666,
         "damage_received": 75.49083333333333,
         "duration": 14.249999999999998,
-        "decision_ms": 0.004128341705124116
+        "decision_ms": 0.03054259884782391
       },
       "classic": {
         "n": 30,
@@ -122,7 +122,7 @@
         "damage_dealt": 80.91083333333333,
         "damage_received": 50.32000000000001,
         "duration": 12.501666666666665,
-        "decision_ms": 0.003223334594319264
+        "decision_ms": 0.02053998177871108
       },
       "learning": {
         "n": 30,
@@ -132,7 +132,7 @@
         "damage_dealt": 74.43583333333332,
         "damage_received": 39.61666666666667,
         "duration": 12.421666666666665,
-        "decision_ms": 0.01339334218452374
+        "decision_ms": 0.06941665584842364
       },
       "adaptive": {
         "n": 30,
@@ -142,7 +142,7 @@
         "damage_dealt": 80.18416666666667,
         "damage_received": 39.34541666666667,
         "duration": 13.383333333333331,
-        "decision_ms": 0.013923334578673044
+        "decision_ms": 0.06715665416171153
       }
     }
   }

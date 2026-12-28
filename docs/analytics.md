@@ -1,4 +1,6 @@
-# Phase 4 analytics guide
+# Analytics guide
+
+The dashboard, exports and reports use the Phase 5 seed-42 experiment in `experiments/phase5/`. The other seeds and aggregate results are available in that directory. See [learning.md](learning.md) for the current evaluation. The Phase 4 measurements below are historical.
 
 ## Architecture and privacy
 
@@ -36,7 +38,7 @@ Generate a local report and export CSV files from PowerShell.
 
 Outputs go to unique names under `reports/`. Open the generated report's `index.html` locally. Empty exports fail with a message. The report includes recorded human statistics and separate experiment summaries.
 
-## AI evaluation
+## Phase 4 AI evaluation history
 
 The existing `training.evaluate` compares random valid actions, Classic, Learning and Adaptive under the same combat rules and opponent configurations. It uses frozen policies and matched held-out seeds. Each row represents one episode. Decision latency depends on the machine. The bundled evaluation uses two episodes per opponent, six opponents and a 20-second limit. The trained model uses 20 episodes, seed 42, and 200 of 4,374 possible states. Training won 5 of 20 episodes and averaged -48.08 reward.
 
