@@ -32,9 +32,26 @@ class ScriptedOpponent(RuleOpponent):
 
 
 OPPONENTS = ("Easy", "Normal", "Hard", "aggressive", "defensive")
+EVALUATION_OPPONENTS = (*OPPONENTS, "counter")
+
+
+class CounterOpponent(RuleOpponent):
+    """Held-out spacing and counter timing, never used by mixed training."""
+    def decide(self, obs):
+        from ai.opponent import AIState
+        threat = obs.enemy_phase in (CombatPhase.STARTUP, CombatPhase.ACTIVE)
+        if threat and obs.distance < 160 and Action.DODGE in obs.available:
+            return AIState.DODGE, Command(action=Action.DODGE)
+        if obs.distance > 115:
+            return AIState.APPROACH, Command(obs.toward)
+        if Action.HEAVY in obs.available:
+            return AIState.ATTACK, Command(action=Action.HEAVY)
+        return AIState.RECOVER, Command()
 
 
 def make_opponent(kind, seed):
+    if kind == "counter":
+        return CounterOpponent("Hard", seed)
     if kind in ("Easy", "Normal", "Hard"):
         return RuleOpponent(kind, seed)
     if kind in ("aggressive", "defensive"):
@@ -81,7 +98,7 @@ class TrainingEnv:
         command = command_for(Decision.WAIT if invalid else decision, obs)
         return self.step_command(command, invalid)
 
-    def step_command(self, command, invalid=False):
+    def step_command(self, command, invalid=False, controller=None):
         if self.done:
             raise RuntimeError("Reset before stepping a finished episode")
         before = self.match.stats[0]
@@ -89,7 +106,10 @@ class TrainingEnv:
         duration = blocked = 0.0
         for tick in range(self.steps):
             # Keep block held; other combat inputs are activated once.
-            cmd = command if tick == 0 or command.action == Action.BLOCK else Command(command.direction)
+            if controller is not None:
+                cmd = controller(self.match.observation(0))
+            else:
+                cmd = command if tick == 0 or command.action == Action.BLOCK else Command(command.direction)
             self.match.step(STEP, cmd)
             duration += STEP
             if self.match.events and self.match.event_age == 0:

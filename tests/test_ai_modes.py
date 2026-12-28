@@ -43,3 +43,20 @@ def test_mode_selection_and_debug():
         assert game.match.active_mode == "Adaptive"
     finally:
         pygame.quit()
+
+
+def test_all_modes_render_and_advance():
+    game = Game()
+    try:
+        game.learner = QLearner()
+        game.action("play")
+        for mode in ("Classic", "Learning", "Adaptive"):
+            game.ai_mode = mode
+            game.action("confirm")
+            game.debug = True
+            game.update(.5)
+            game.draw(1/60)
+            assert game.match.active_mode == mode
+            assert game.match.elapsed > 0
+    finally:
+        pygame.quit()

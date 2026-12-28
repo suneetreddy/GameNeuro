@@ -10,11 +10,13 @@ from ai.behaviour_tracker import BehaviourTracker
 from ai.learning_opponent import LearningOpponent
 from ai.model_store import load_model
 from ai.opponent import RuleOpponent
-from training.environment import OPPONENTS, TrainingEnv
+from ai.opponent import Command
+from game.match import STEP
+from training.environment import EVALUATION_OPPONENTS, TrainingEnv
 import numpy as np
 
 
-def evaluate(model, episodes=5, seed=10000, opponents=OPPONENTS, max_seconds=60,
+def evaluate(model, episodes=5, seed=10000, opponents=EVALUATION_OPPONENTS, max_seconds=60,
              output="evaluation.csv"):
     learner, _ = load_model(model)
     rng = np.random.default_rng(seed)
@@ -30,17 +32,29 @@ def evaluate(model, episodes=5, seed=10000, opponents=OPPONENTS, max_seconds=60,
                               AdaptiveOpponent(learner, tracker) if policy == "adaptive" else
                               LearningOpponent(learner))
                 total = latency = decisions = 0
+
+                def live_controller(obs):
+                    nonlocal latency, decisions
+                    sampled = controller.until_sample <= 0 and controller.pending is None
+                    if sampled:
+                        start = perf_counter()
+                    command = controller.update(STEP, obs)
+                    if sampled:
+                        latency += perf_counter() - start
+                        decisions += 1
+                    return command
+
                 while not env.done:
-                    obs = env.match.observation(0)
-                    start = perf_counter()
                     if policy == "random":
+                        obs = env.match.observation(0)
+                        start = perf_counter()
                         action = valid[int(rng.integers(len(valid)))]
                         cmd = command_for(action, obs)
+                        latency += perf_counter() - start
+                        decisions += 1
+                        t = env.step_command(cmd)
                     else:
-                        cmd = controller.update(env.steps / 120, obs)
-                    latency += perf_counter() - start
-                    decisions += 1
-                    t = env.step_command(cmd)
+                        t = env.step_command(Command(), controller=live_controller)
                     state, valid = t.state, t.valid
                     total += t.reward
                 rows.append(dict(policy=policy, opponent=opponent, seed=seed + episode,
@@ -64,12 +78,12 @@ def main():
     parser.add_argument("--seed", type=int, default=10000)
     parser.add_argument("--max-seconds", type=float, default=60)
     parser.add_argument("--output", default="evaluation.csv")
-    parser.add_argument("--opponent", choices=(*OPPONENTS, "all"), default="all")
+    parser.add_argument("--opponent", choices=(*EVALUATION_OPPONENTS, "all"), default="all")
     args = parser.parse_args()
     if args.episodes < 1:
         parser.error("Episodes must be positive")
     rows = evaluate(args.model, args.episodes, args.seed,
-                    OPPONENTS if args.opponent == "all" else (args.opponent,),
+                    EVALUATION_OPPONENTS if args.opponent == "all" else (args.opponent,),
                     args.max_seconds, args.output)
     for policy in ("random", "classic", "learning", "adaptive"):
         group = [r for r in rows if r["policy"] == policy]
