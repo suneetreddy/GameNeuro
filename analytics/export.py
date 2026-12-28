@@ -4,9 +4,10 @@ from pathlib import Path
 from uuid import uuid4
 
 from analytics.processor import load_table, experiment
+from analytics.experiment_paths import TRAINING, EVALUATION
 
 SOURCES = {"matches": "matches", "combat": "combat", "rounds": "rounds", "behaviour": "behaviour",
-           "training": "experiments/training.csv", "evaluation": "experiments/evaluation.csv"}
+           "training": TRAINING, "evaluation": EVALUATION}
 
 
 def export_csv(kind, directory="reports", database=None):

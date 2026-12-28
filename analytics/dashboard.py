@@ -5,6 +5,7 @@ import sqlite3
 import pygame
 
 from analytics.database import Database
+from analytics.experiment_paths import TRAINING, EVALUATION
 
 
 class Dashboard:
@@ -73,14 +74,12 @@ class Dashboard:
                 return
             db = Database()
             stamp = db.path.stat().st_mtime_ns if db.path.exists() else 0
-            exp = tuple(Path(f"experiments/{n}.csv").stat().st_mtime_ns if Path(f"experiments/{n}.csv").exists() else 0
-                        for n in ("training", "evaluation"))
+            exp = tuple(Path(n).stat().st_mtime_ns if Path(n).exists() else 0 for n in (TRAINING, EVALUATION))
             data_key = (tuple(self.filters.values()), stamp, exp)
             if data_key != self.data_key:
                 self.data = (p.history(db, **self.filters), p.player_rows(db, **self.filters),
                              p.load_table("behaviour", db), p.load_table("movement", db),
-                             p.evaluation_summary(p.experiment("experiments/evaluation.csv")),
-                             p.experiment("experiments/training.csv"))
+                             p.evaluation_summary(p.experiment(EVALUATION)), p.experiment(TRAINING))
                 self.data_key = data_key
             matches, players, styles, movement, ev, training = self.data
             stats = p.summary(players)
@@ -95,7 +94,7 @@ class Dashboard:
                     styles = styles.iloc[:0]
                 lines.append("Latest style  " + (str(styles.iloc[0].style) if not styles.empty else "No data"))
             elif self.tab == 1:
-                lines = ["Recent completed matches"]
+                lines = ["Recent completed matches" if not matches.empty else "No completed matches yet. Play a match to begin."]
                 start = min(self.page*7, max(0, len(matches)-1))
                 for _, row in matches.iloc[start:start+7].iterrows():
                     lines.append(f"{str(row.timestamp)[:10]}  {row.fighter}  {row.ai_mode}  {row.difficulty}  {row.winner}  {row.duration:.0f}s")
@@ -118,7 +117,7 @@ class Dashboard:
                     lines.append(note[:55])
                 button((850, 555, 310, 42), "Switch chart", "analytics_chart")
             else:
-                lines = ["Frozen AI evaluation"]
+                lines = ["Frozen AI evaluation / seed 42 model"]
                 for name, row in ev.iterrows():
                     lines.append(f"{name}: n={row.n:.0f}  wins {row.win_rate:.1%}  reward {row.reward:.1f}")
                 lines.append(f"Training episodes: {len(training)} / model: agent.npz")

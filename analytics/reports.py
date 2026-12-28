@@ -6,6 +6,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from analytics import processor as p, visualizations as v
+from analytics.experiment_paths import TRAINING, EVALUATION
 from game.config import VERSION
 
 
@@ -15,8 +16,8 @@ def generate(directory="reports", database=None):
     folder.mkdir(parents=True, exist_ok=False)
     players = p.player_rows(database)
     stats = p.summary(players)
-    training = p.experiment("experiments/training.csv")
-    evaluation = p.evaluation_summary(p.experiment("experiments/evaluation.csv"))
+    training = p.experiment(TRAINING)
+    evaluation = p.evaluation_summary(p.experiment(EVALUATION))
     movement = p.load_table("movement", database)
     sections = []
 

@@ -6,6 +6,25 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 
 
 def render(figure):
+    figure.patch.set_facecolor("#101b30")
+    colors = ("#39ebf5", "#f8379d", "#a888ff")
+    for ax in figure.axes:
+        ax.set_facecolor("#17243b")
+        ax.tick_params(colors="#b8cce0")
+        ax.title.set_color("#e9f5ff")
+        ax.xaxis.label.set_color("#b8cce0")
+        ax.yaxis.label.set_color("#b8cce0")
+        for spine in ax.spines.values():
+            spine.set_color("#405571")
+        for i, line in enumerate(ax.lines):
+            line.set_color(colors[i % len(colors)])
+        for i, patch in enumerate(ax.patches):
+            patch.set_facecolor(colors[i % len(colors)])
+        legend = ax.get_legend()
+        if legend:
+            legend.get_frame().set_facecolor("#17243b")
+            for text in legend.get_texts():
+                text.set_color("#e9f5ff")
     stream = BytesIO()
     FigureCanvasAgg(figure).print_png(stream)
     return stream.getvalue()
