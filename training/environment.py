@@ -79,6 +79,11 @@ class TrainingEnv:
         obs = self.match.observation(0)
         invalid = decision not in valid_decisions(obs)
         command = command_for(Decision.WAIT if invalid else decision, obs)
+        return self.step_command(command, invalid)
+
+    def step_command(self, command, invalid=False):
+        if self.done:
+            raise RuntimeError("Reset before stepping a finished episode")
         before = self.match.stats[0]
         dealt, received = before.dealt, before.received
         duration = blocked = 0.0

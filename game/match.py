@@ -41,6 +41,7 @@ class Match:
         return self.player, self.opponent
 
     def reset(self, selected):
+        self.trackers = {}
         self.selected = selected
         self.wins = [0, 0]
         self.stats = [Statistics(), Statistics()]
@@ -53,6 +54,8 @@ class Match:
         self.start_round()
 
     def start_round(self):
+        for tracker in self.trackers.values():
+            tracker.reset()
         self.events = []
         self.event_age = 0
         self.player = Fighter(340, FIGHTERS[self.selected])
@@ -71,6 +74,9 @@ class Match:
         return Observation(abs(a.x-b.x), 1 if b.x > a.x else -1, a.health,
                            a.stamina, enemy.phase, combat.phase,
                            frozenset(action for action in Action if action != Action.NONE and combat.available(a, action)), a.x, b.health)
+
+    def attach_tracker(self, index, tracker):
+        self.trackers[index] = tracker
 
     def end_round(self):
         a, b = self.fighters
@@ -106,11 +112,13 @@ class Match:
         self.remaining = max(0, self.remaining-dt)
         other = self.ai.update(dt, self.observation(1)) if self.ai_enabled else Command()
         commands = (command, other)
-        for fighter, combat, cmd in zip(self.fighters, self.combatants, commands):
+        activations = [None, None]
+        for index, (fighter, combat, cmd) in enumerate(zip(self.fighters, self.combatants, commands)):
             combat.tick(fighter, dt, cmd.action == Action.BLOCK)
             if cmd.action != Action.NONE:
                 before = combat.phase
                 if combat.request(fighter, cmd.action) and before != combat.phase:
+                    activations[index] = cmd.action
                     if cmd.action == Action.DODGE:
                         self.stats[0 if fighter is self.player else 1].dodges += 1
             locked = combat.phase != CombatPhase.READY
@@ -124,6 +132,11 @@ class Match:
         self.player.face(self.opponent)
         self.opponent.face(self.player)
         events = resolve_hits(self.fighters, self.combatants)
+        for index, tracker in self.trackers.items():
+            fighter, enemy = self.fighters[index], self.fighters[1-index]
+            movement = fighter.moving * (1 if enemy.x > fighter.x else -1)
+            hits = sum(e.attacker == index and e.kind == "hit" for e in events)
+            tracker.record(dt, activations[index], movement, hits)
         if events:
             self.events, self.event_age = events, 0
         for event in events:
