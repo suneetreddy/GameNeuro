@@ -2,7 +2,7 @@
 
 **Fight. Learn. Adapt. Evolve.**
 
-GameNeuro is a single-player, side-view 2D fighting game built with Python and Pygame. Version 0.3.0 adds tabular Q-learning and a statistically adaptive opponent.
+GameNeuro is a single-player, side-view 2D fighting game built with Python and Pygame. Version 0.4.0 adds local player analytics and an analytics dashboard.
 
 ## Installation and launch
 
@@ -65,7 +65,7 @@ tests/               Headless simulation and interface tests
 training/            Headless environment, training and evaluation commands
 models/              Small versioned Q-table
 experiments/         Recorded training and evaluation CSV files
-analytics/           Reserved for later player analysis
+analytics/           Telemetry, SQLite storage, analysis, charts and reports
 ```
 
 The simulation advances at 120 fixed steps per second. Use `Match(ai_enabled=True, difficulty="Normal", seed=0)` for a headless match with the rule-based opponent. `Match.observation(index)` returns a controller observation. `Match.update` accepts movement, jump, crouch and a discrete `Action` from `game.combat`. Without `ai_enabled`, the opponent stays idle for controlled tests.
@@ -80,10 +80,12 @@ Tests use SDL's dummy drivers for headless execution. For a manual check, play b
 
 ## Known limitations
 
-Graphics and sound are procedural. Audio is optional and the game continues if the mixer cannot initialize. Settings and match statistics live in memory for the current session. Draws can extend a match beyond three rounds. The bundled model has limited state coverage. Persistent player analytics remain future work.
+Graphics and sound are procedural. Audio is optional and the game continues if the mixer cannot initialize. Draws can extend a match beyond three rounds. The bundled model has limited state coverage. Human match analytics are stored locally.
 
 ## Training and evaluation
 
 See [learning documentation](docs/learning.md) for commands, model details and measured results. Training overwrites the specified output files. Choose different paths to preserve the bundled experiment.
+
+Select Analytics from the main menu for match history, performance, charts and exports. See the [analytics guide](docs/analytics.md) for metric definitions, privacy, report commands and evaluation results.
 
 See [ROADMAP.md](ROADMAP.md) for the phase plan.

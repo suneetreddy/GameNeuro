@@ -34,8 +34,9 @@ def load_model(path):
                 raise ValueError("Unexpected model fields")
             metadata = json.loads(str(archive["metadata"].item()))
             expected = {"algorithm": "tabular-q-learning", "state_version": STATE_VERSION,
-                        "action_version": ACTION_VERSION, "game_version": MODEL_GAME_VERSION}
-            if any(metadata.get(k) != v for k, v in expected.items()):
+                        "action_version": ACTION_VERSION}
+            if (any(metadata.get(k) != v for k, v in expected.items())
+                    or metadata.get("game_version") not in ("0.3.0", MODEL_GAME_VERSION)):
                 raise ValueError("Incompatible model version")
             states, values = archive["states"], archive["values"]
             if (states.ndim != 1 or states.dtype.kind not in "iu" or len(states) > STATE_COUNT
