@@ -46,7 +46,9 @@ def sprite(spec, motion, frame):
         bends = (12+stride, 12-stride)
         knees = (-18+stride*.5, -18-stride*.5)
     elif motion == Motion.CROUCH:
-        bends, knees = (55, 48), (-63, -60)
+        blend = min(1, frame/5)
+        bends = (-24+79*blend, 24+24*blend)
+        knees = (-28-35*blend, 32-92*blend)
     elif motion == Motion.LAND:
         bend = 35 - frame*1.6
         bends, knees = (bend+8,bend), (-bend-12,-bend-9)
@@ -54,9 +56,11 @@ def sprite(spec, motion, frame):
         extension = math.sin(math.pi * frame/11)
         bends, knees = (18, 12+extension*72), (-20, -14+extension*98)
     elif motion in (Motion.DODGE, Motion.HURT, Motion.KNOCKOUT):
-        bends, knees = (42, 32), (-48, -42)
+        bend = math.sin(math.pi*frame/11) if motion != Motion.KNOCKOUT else 1
+        bends, knees = (-24+66*bend, 24+8*bend), (-28-20*bend, 32-74*bend)
     elif motion == Motion.JUMP:
-        bends, knees = (28,-12), (-45,-48)
+        tuck = min(1, frame/5)
+        bends, knees = (-24+52*tuck, 24-36*tuck), (-28-17*tuck, 32-80*tuck)
     elif motion == Motion.FALL:
         bends, knees = (18,-5), (-16,-25)
     else:
@@ -163,9 +167,16 @@ def draw_fighter(surface, fighter, floor_y, combat=None, victory=False, offset=0
                     .5 + .5*(combat.age-peak)/(total-peak))
         frame = min(11, max(0, round(progress*11)))
     elif motion in (Motion.WALK_FORWARD, Motion.WALK_BACKWARD, Motion.IDLE):
-        frame = int(fighter.animation_time * (10 if fighter.motion != Motion.IDLE else 5)) % 12
+        frame = int(fighter.animation_time * (20 if fighter.motion != Motion.IDLE else 5)) % 12
     elif motion == Motion.LAND:
         frame = min(11, int((1-fighter.landing_left/fighter.movement.landing_duration)*12))
+    elif motion in (Motion.CROUCH, Motion.JUMP):
+        frame = min(11, int(fighter.animation_time*70))
+    elif motion == Motion.DODGE and combat:
+        from game.combat import DODGE_DURATION
+        frame = min(11, int(combat.age/DODGE_DURATION*11))
+    elif motion == Motion.HURT and combat:
+        frame = max(0, min(11, int((1-combat.stun_left/.32)*11)))
     else:
         frame = 0
     art = oriented_sprite(fighter.spec, motion, frame, fighter.facing)

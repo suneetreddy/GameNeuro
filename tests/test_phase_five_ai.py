@@ -15,9 +15,10 @@ def test_bundled_model_is_current_and_legacy_is_rejected():
 
 @pytest.mark.parametrize("mode", ("Classic", "Learning", "Adaptive"))
 @pytest.mark.parametrize("difficulty", tuple(DIFFICULTIES))
-def test_modes_and_difficulties_use_shared_combat(mode, difficulty):
+@pytest.mark.parametrize("selected", (0, 1))
+def test_modes_and_difficulties_use_shared_combat(mode, difficulty, selected):
     learner, _ = load_model("models/agent.npz")
-    match = Match(ai_enabled=True, ai_mode=mode, difficulty=difficulty, learner=learner)
+    match = Match(selected=selected, ai_enabled=True, ai_mode=mode, difficulty=difficulty, learner=learner)
     for _ in range(120):
         match.update(STEP)
     assert match.active_mode == mode
