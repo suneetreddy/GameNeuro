@@ -30,6 +30,9 @@ CREATE TABLE IF NOT EXISTS behaviour (
 CREATE TABLE IF NOT EXISTS movement (
  match_id TEXT REFERENCES matches(id), sample INTEGER, player_x REAL,
  opponent_x REAL, PRIMARY KEY(match_id,sample));
+CREATE TABLE IF NOT EXISTS event_counts (
+ match_id TEXT REFERENCES matches(id), kind TEXT, count INTEGER,
+ PRIMARY KEY(match_id,kind));
 """
 
 
@@ -52,7 +55,7 @@ class Database:
             elif versions != [(SCHEMA_VERSION,)]:
                 raise ValueError("Unsupported analytics schema version")
 
-    def save(self, match, combat, rounds, behaviour, movement):
+    def save(self, match, combat, rounds, behaviour, movement, events=None):
         """Atomically insert a snapshot. A repeated ID leaves the original intact."""
         self.initialize()
         with closing(self.connect()) as conn, conn:
@@ -66,4 +69,6 @@ class Database:
             conn.execute("INSERT INTO behaviour VALUES (?,?,?,?,?,?,?,?)", (match[0], *behaviour))
             conn.executemany("INSERT INTO movement VALUES (?,?,?,?)",
                              ((match[0], *row) for row in movement))
+            conn.executemany("INSERT INTO event_counts VALUES (?,?,?)",
+                             ((match[0], kind, count) for kind, count in (events or {}).items()))
         return True

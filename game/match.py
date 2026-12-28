@@ -33,6 +33,7 @@ class Statistics:
 class Match:
     def __init__(self, selected=0, difficulty="Normal", seed=0, ai_enabled=False, intro=False,
                  ai_mode="Classic", learner=None):
+        self.observer = None
         self.difficulty, self.seed = difficulty, seed
         self.ai_enabled, self.intro = ai_enabled, intro
         self.ai_mode, self.learner = ai_mode, learner
@@ -95,6 +96,8 @@ class Match:
     def end_round(self):
         a, b = self.fighters
         self.round_winner = 0 if a.health > b.health else 1 if b.health > a.health else None
+        if self.observer:
+            self.observer.round_end(self)
         if self.round_winner is not None:
             self.wins[self.round_winner] += 1
         self.phase = MatchPhase.RESULT
@@ -124,7 +127,10 @@ class Match:
                     self.start_round()
             return
         self.remaining = max(0, self.remaining-dt)
+        decision = (self.observer and self.ai_enabled and getattr(self.ai, "until_sample", 1) <= 0
+                    and getattr(self.ai, "pending", None) is None)
         other = self.ai.update(dt, self.observation(1)) if self.ai_enabled else Command()
+        stamina_before = [f.stamina for f in self.fighters] if self.observer else None
         commands = (command, other)
         activations = [None, None]
         for index, (fighter, combat, cmd) in enumerate(zip(self.fighters, self.combatants, commands)):
@@ -145,7 +151,19 @@ class Match:
         resolve_pair(*self.fighters, LEFT_BOUND, RIGHT_BOUND)
         self.player.face(self.opponent)
         self.opponent.face(self.player)
+        if self.observer:
+            attack_types = [c.attack for c in self.combatants]
+            from game.combat import hurtbox
+            evaded = []
+            for i, combat in enumerate(self.combatants):
+                box = combat.hitbox(self.fighters[i])
+                if (box and not combat.hit and self.combatants[1-i].invulnerable
+                        and box.overlaps(hurtbox(self.fighters[1-i]))):
+                    evaded.append(i)
         events = resolve_hits(self.fighters, self.combatants)
+        if self.observer:
+            spent = [max(0, old-f.stamina) for old, f in zip(stamina_before, self.fighters)]
+            self.observer.step(self, dt, activations, events, attack_types, spent, evaded, decision)
         for index, tracker in self.trackers.items():
             fighter, enemy = self.fighters[index], self.fighters[1-index]
             movement = fighter.moving * (1 if enemy.x > fighter.x else -1)

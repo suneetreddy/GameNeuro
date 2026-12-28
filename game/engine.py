@@ -1,5 +1,6 @@
 """Pygame engine, navigation and arena simulation."""
 import pygame
+import sqlite3
 from game.config import WIDTH, HEIGHT, FPS, CYAN, PINK, WHITE, SILVER, VERSION, Settings
 from game.navigation import Navigation, State
 from arenas.city import City
@@ -29,6 +30,8 @@ class Game:
         self.city = City()
         self.arena = ArenaScene()
         self.match = Match(ai_enabled=True)
+        self.collector = None
+        self.analytics_message = ""
         self.difficulty = "Normal"
         self.ai_mode = "Classic"
         self.learner = None
@@ -88,14 +91,34 @@ class Game:
             self.audio.volume = next((v for v in levels if v > self.audio.volume), 0)
         elif action:
             if action in ("confirm", "restart"):
+                self.finish_telemetry(False)
                 self.match.difficulty = self.difficulty
                 self.match.ai_mode = self.ai_mode
                 self.match.learner = self.learner
                 self.match.reset(self.nav.selected)
+                from analytics.collector import Collector
+                self.collector = Collector(self.match, model_id="agent.npz" if self.match.active_mode != "Classic" else None)
+                self.match.observer = self.collector
                 self.jump_requested = False
+            if action in ("menu", "play") and self.collector:
+                self.finish_telemetry(False)
             if action in ("pause", "back", "menu"):
                 self.jump_requested = False
             self.nav.dispatch(action)
+
+    def finish_telemetry(self, completed):
+        if not self.collector:
+            return
+        from analytics.database import Database
+        try:
+            self.collector.save(Database(), self.match, completed)
+            self.analytics_message = "Match analytics saved"
+        except (OSError, sqlite3.Error, ValueError) as exc:
+            self.analytics_message = f"Analytics unavailable: {exc}"
+            print(self.analytics_message)
+        finally:
+            self.match.observer = None
+            self.collector = None
 
     def events(self):
         for event in pygame.event.get():
@@ -251,6 +274,7 @@ class Game:
                 self.audio.play("block")
             self.last_event_time = event_time
         if self.match.phase == MatchPhase.FINISHED:
+            self.finish_telemetry(True)
             self.nav.state = State.RESULTS
         self.jump_requested = False
 
@@ -296,4 +320,5 @@ class Game:
                 self.display.blit(pygame.transform.scale(self.canvas,r.size),r)
                 pygame.display.flip()
         finally:
+            self.finish_telemetry(False)
             pygame.quit()
