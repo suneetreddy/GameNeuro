@@ -2,8 +2,9 @@
 from contextlib import closing
 from pathlib import Path
 import sqlite3
+from game.paths import DATA_DIR
 
-DEFAULT_DB = Path("data/gameplay.sqlite3")
+DEFAULT_DB = DATA_DIR / "gameplay.sqlite3"
 SCHEMA_VERSION = 1
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL);

@@ -8,9 +8,11 @@ from uuid import uuid4
 from analytics import processor as p, visualizations as v
 from analytics.experiment_paths import TRAINING, EVALUATION
 from game.config import VERSION
+from game.paths import REPORTS_DIR
 
 
-def generate(directory="reports", database=None):
+def generate(directory=None, database=None):
+    directory = Path(directory) if directory is not None else REPORTS_DIR
     folder = Path(directory) / ("report-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
                                 + "-" + uuid4().hex[:8])
     folder.mkdir(parents=True, exist_ok=False)
@@ -65,7 +67,7 @@ def generate(directory="reports", database=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--directory", default="reports")
+    parser.add_argument("--directory")
     args = parser.parse_args()
     try:
         print(f"Report: {generate(args.directory)}")
