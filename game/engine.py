@@ -192,6 +192,7 @@ class Game:
             try:
                 Database().save(*snapshot)
                 del self.pending_saves[match_id]
+                self.dashboard.data_key = self.dashboard.key = None
             except (OSError, sqlite3.Error, ValueError) as exc:
                 print(f"Analytics save failed: {exc}")
         self.analytics_message = ("Analytics save failed. Retry available." if self.pending_saves
@@ -232,6 +233,9 @@ class Game:
                     if event.key in self.pressed_keys:
                         continue
                     self.pressed_keys.add(event.key)
+                    if self.match.phase != MatchPhase.FIGHT:
+                        self.combat_notice, self.notice_left = "Wait for the next round", 1.3
+                        continue
                     if event.key == self.key_code("block"):
                         self.block_grace = .12
                     if event.key == self.key_code("jump") or (event.key == pygame.K_UP and self.settings.keys["jump"] == "w"):
@@ -283,6 +287,8 @@ class Game:
             label("Fight. Learn. Adapt. Evolve.", (97,310), 20, SILVER)
             for i,(title,act) in enumerate((("Play","play"),("Practice","practice"),("Analytics","analytics"),("How to Play","help"),("Settings","settings"),("About","about"),("Exit","exit"))):
                 button((98,342+i*42,395,39),title,act)
+            if self.pending_saves:
+                button((720, 630, 390, 42), "Retry pending analytics", "retry_analytics")
         elif state == State.ANALYTICS:
             self.dashboard.draw(s, u, dt)
             if self.pending_saves:
@@ -416,6 +422,7 @@ class Game:
         def next_action():
             if self.match.phase != MatchPhase.FIGHT:
                 self.input_buffer.clear()
+                self.block_grace = 0
                 return Action.NONE
             guard = blocking or self.block_grace > 0
             self.block_grace = max(0, self.block_grace-1/120)

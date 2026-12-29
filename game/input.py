@@ -1,5 +1,5 @@
 """Short-lived edge-triggered combat input for the local player."""
-from game.combat import Action, ATTACKS, CombatPhase, DODGE_COST
+from game.combat import Action, ATTACKS, BLOCK_COST, CombatPhase, DODGE_COST
 
 PRIORITY = (Action.DODGE, Action.SPECIAL, Action.HEAVY, Action.LIGHT)
 
@@ -19,6 +19,9 @@ class InputBuffer:
 
     def consume(self, dt, combat, fighter, blocking=False):
         action = Action.BLOCK if blocking else Action.NONE
+        if blocking and combat.phase == CombatPhase.READY and fighter.stamina < BLOCK_COST:
+            self.notice = "Not enough stamina"
+            action = Action.NONE
         if not blocking and combat.phase == CombatPhase.READY:
             action = next((a for a in PRIORITY if a in self.pending and combat.available(fighter, a)), Action.NONE)
             if action != Action.NONE:

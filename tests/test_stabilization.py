@@ -80,3 +80,15 @@ def test_stamina_rejection_is_visible(game):
     game.update(1/60, defaultdict(bool))
     assert game.combat_notice == "Not enough stamina"
     assert game.notice_left > 0
+
+
+def test_cooldown_and_directional_dodge(game):
+    game.match.combatants[0].cooldowns[Action.SPECIAL] = 2
+    press(game, pygame.K_u)
+    game.update(STEP, defaultdict(bool))
+    assert game.combat_notice == "Action cooling down"
+    press(game, pygame.K_SPACE)
+    x = game.match.player.x
+    game.update(STEP, defaultdict(bool, {pygame.K_d: True}))
+    assert game.match.combatants[0].dodge_direction == 1
+    assert game.match.player.x > x
