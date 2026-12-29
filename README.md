@@ -41,6 +41,8 @@ Screenshots are actual Pygame renders captured with `python -m tools.capture` in
 
 Rebind keys in Settings → Controls. Attack presses can be buffered briefly during recovery. Light → light, light → heavy and heavy → special can link on successful hits within the combo window. Linked hits scale down in damage, and interruption or expiry resets the chain. The first fighter to win two rounds wins the match.
 
+Select Practice for a stationary dummy. Cycle its Idle, Guard and Strike modes in the arena. Practice does not enter match history. See the [stabilization report](docs/stabilization.md) for verification and data paths.
+
 ## Features
 
 - Original articulated procedural fighters, animated skyline, rooftop scenery and combat effects.
