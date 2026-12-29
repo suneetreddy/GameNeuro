@@ -3,6 +3,7 @@ from dataclasses import dataclass, field, asdict
 import json
 import os
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 WIDTH, HEIGHT = 1280, 720
 VERSION = "0.4.0"
@@ -17,6 +18,27 @@ SILVER = (151, 173, 196)
 
 DEFAULT_KEYS = {"left": "a", "right": "d", "jump": "w", "crouch": "s", "light": "j",
                 "heavy": "k", "block": "l", "special": "u", "dodge": "space"}
+
+
+def valid_keys(keys):
+    import pygame
+    if not isinstance(keys, dict) or set(keys) != set(DEFAULT_KEYS):
+        return False
+    aliases = {"left": pygame.K_LEFT, "right": pygame.K_RIGHT, "jump": pygame.K_UP, "crouch": pygame.K_DOWN}
+    used = set()
+    try:
+        for action, name in keys.items():
+            if not isinstance(name, str):
+                return False
+            codes = {pygame.key.key_code(name)}
+            if action in aliases and name == DEFAULT_KEYS[action]:
+                codes.add(aliases[action])
+            if codes & (used | {pygame.K_ESCAPE, pygame.K_F3, pygame.K_RETURN, pygame.K_TAB}):
+                return False
+            used.update(codes)
+    except (ValueError, KeyError, TypeError):
+        return False
+    return True
 
 
 def settings_path():
@@ -52,36 +74,38 @@ class Settings:
                 if type(value) in (int, float) and 0 <= value <= 1:
                     setattr(result, name, value)
             keys = data.get("keys")
-            if isinstance(keys, dict) and set(keys) == set(DEFAULT_KEYS):
-                import pygame
-                try:
-                    codes = [pygame.key.key_code(k) for k in keys.values() if isinstance(k, str)]
-                    if (len(codes) == len(DEFAULT_KEYS) and len(set(codes)) == len(codes)
-                            and not set(codes) & {pygame.K_ESCAPE, pygame.K_F3, pygame.K_RETURN, pygame.K_TAB}):
-                        result.keys = keys.copy()
-                except (ValueError, KeyError):
-                    pass
+            if valid_keys(keys):
+                result.keys = keys.copy()
         except (OSError, ValueError, TypeError):
             pass
         return result
 
     def save(self, path=None):
         path = path or settings_path()
+        temporary = None
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps(asdict(self), indent=2), encoding="utf-8")
+            with NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as stream:
+                temporary = Path(stream.name)
+                json.dump(asdict(self), stream, indent=2)
+            temporary.replace(path)
             return True
         except OSError:
             return False
+        finally:
+            if temporary is not None:
+                try:
+                    temporary.unlink(missing_ok=True)
+                except OSError:
+                    pass
 
     def bind(self, action, key):
         import pygame
-        if action not in self.keys or key in (pygame.K_ESCAPE, pygame.K_F3, pygame.K_RETURN, pygame.K_TAB):
-            return False
-        if any(pygame.key.key_code(name) == key for a, name in self.keys.items() if a != action):
+        if action not in self.keys:
             return False
         name = pygame.key.name(key)
-        if not name:
+        proposed = {**self.keys, action: name}
+        if not name or not valid_keys(proposed):
             return False
         self.keys[action] = name
         return True

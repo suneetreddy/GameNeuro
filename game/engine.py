@@ -33,6 +33,7 @@ class Game:
         self.notice_left = 0.0
         self.binding = None
         self.binding_message = ""
+        self.settings_message = ""
         self.focus = -1
         self.set_display()
         self.canvas = pygame.Surface((WIDTH, HEIGHT))
@@ -44,6 +45,8 @@ class Game:
         self.city = City()
         self.arena = ArenaScene()
         self.match = Match(ai_enabled=True)
+        self.practice = False
+        self.intro_enabled = False
         self.collector = None
         self.pending_saves = {}
         self.analytics_message = ""
@@ -73,6 +76,11 @@ class Game:
     def key_code(self, name):
         return pygame.key.key_code(self.settings.keys[name])
 
+    def save_settings(self):
+        saved = self.settings.save()
+        self.settings_message = "" if saved else "Settings could not be saved"
+        return saved
+
     def set_display(self):
         flags = pygame.FULLSCREEN if self.settings.fullscreen else pygame.RESIZABLE
         self.display = pygame.display.set_mode((WIDTH, HEIGHT), flags)
@@ -94,6 +102,13 @@ class Game:
             self.audio.play("menu")
         if action == "exit":
             self.running = False
+        elif action == "dummy_mode" and self.match.dummy:
+            self.match.dummy.cycle()
+        elif action in ("play", "practice"):
+            if self.collector:
+                self.finish_telemetry(False)
+            self.practice = action == "practice"
+            self.nav.dispatch(action)
         elif action == "retry_analytics":
             self.retry_analytics()
         elif action and action.startswith("analytics_"):
@@ -134,10 +149,14 @@ class Game:
                 self.match.difficulty = self.difficulty
                 self.match.ai_mode = self.ai_mode
                 self.match.learner = self.learner
+                self.match.practice = self.practice
+                self.match.ai_enabled = not self.practice
+                self.match.intro = self.intro_enabled and not self.practice
                 self.match.reset(self.nav.selected)
-                from analytics.collector import Collector
-                self.collector = Collector(self.match, model_id="agent.npz" if self.match.active_mode != "Classic" else None)
-                self.match.observer = self.collector
+                if not self.practice:
+                    from analytics.collector import Collector
+                    self.collector = Collector(self.match, model_id="agent.npz" if self.match.active_mode != "Classic" else None)
+                    self.match.observer = self.collector
                 self.jump_requested = False
             if action in ("menu", "play") and self.collector:
                 self.finish_telemetry(False)
@@ -147,7 +166,7 @@ class Game:
         if action in ("fullscreen", "fps", "scanlines", "quality", "mute", "volume", "master_volume",
                       "music_volume", "effects_volume", "reset_keys"):
             self.sync_audio()
-            self.settings.save()
+            self.save_settings()
         if self.nav.state != State.ARENA or action in ("confirm", "restart", "resume"):
             self.input_buffer.clear()
             self.pressed_keys.clear()
@@ -190,11 +209,15 @@ class Game:
                 self.block_grace = 0
             elif event.type == pygame.KEYDOWN:
                 if self.binding:
+                    previous_keys = self.settings.keys.copy()
                     if event.key == pygame.K_ESCAPE:
                         self.binding_message = "Binding cancelled"
                     elif self.settings.bind(self.binding, event.key):
-                        self.settings.save()
-                        self.binding_message = "Binding saved"
+                        if self.save_settings():
+                            self.binding_message = "Binding saved"
+                        else:
+                            self.settings.keys = previous_keys
+                            self.binding_message = "Binding could not be saved"
                     else:
                         self.binding_message = "Key already used or reserved"
                     self.binding = None
@@ -258,14 +281,14 @@ class Game:
             label("GameNeuro", (91,171), 72)
             label("CYBERPUNK FIGHTERS", (96,260), 30, PINK)
             label("Fight. Learn. Adapt. Evolve.", (97,310), 20, SILVER)
-            for i,(title,act) in enumerate((("Play","play"),("Analytics","analytics"),("How to Play","help"),("Settings","settings"),("About","about"),("Exit","exit"))):
-                button((98,342+i*48,395,42),title,act)
+            for i,(title,act) in enumerate((("Play","play"),("Practice","practice"),("Analytics","analytics"),("How to Play","help"),("Settings","settings"),("About","about"),("Exit","exit"))):
+                button((98,342+i*42,395,39),title,act)
         elif state == State.ANALYTICS:
             self.dashboard.draw(s, u, dt)
             if self.pending_saves:
                 button((955, 40, 265, 42), "Retry pending saves", "retry_analytics")
         elif state == State.SELECT:
-            label("02 / FIGHTER SELECT", (65,38), 30, CYAN)
+            label("PRACTICE / FIGHTER SELECT" if self.practice else "02 / FIGHTER SELECT", (65,38), 30, CYAN)
             for i,spec in enumerate(FIGHTERS):
                 x = 90+i*565
                 u.panel(s,(x,102,535,470),spec.accent)
@@ -278,8 +301,11 @@ class Game:
             mode_info = {"Classic": "Rule-based spacing and reactions", "Learning": "Frozen Q-table decisions",
                          "Adaptive": "Q-table with behaviour adjustments"}
             label(mode_info[self.ai_mode], (94, 608), 14, CYAN)
-            button((490,625,300,48),f"AI / {self.difficulty}","difficulty")
-            button((310,625,170,48),self.ai_mode,"ai_mode")
+            if not self.practice:
+                button((490,625,300,48),f"AI / {self.difficulty}","difficulty")
+                button((310,625,170,48),self.ai_mode,"ai_mode")
+            else:
+                label("Stationary dummy / no match history", (330, 640), 20, CYAN)
             if self.model_warning and self.ai_mode != "Classic":
                 label("Model unavailable: Classic fallback", (490, 603), 16, PINK)
             button((90,625,210,48),"Back","back")
@@ -289,7 +315,7 @@ class Game:
             self.hud.draw(s,self.match)
             if self.notice_left > 0:
                 label(self.combat_notice, (450, 610), 20, PINK)
-            label(f"AI / {self.match.active_mode}", (790, 112), 16, CYAN)
+            label("PRACTICE" if self.practice else f"AI / {self.match.active_mode} / {self.difficulty}", (790, 112), 16, CYAN)
             if self.match.active_mode != self.match.ai_mode:
                 label("Model unavailable", (950, 112), 16, PINK)
             if self.match.phase != MatchPhase.FIGHT:
@@ -306,6 +332,8 @@ class Game:
                 label("FIGHT",(550,180),48,CYAN)
             if self.debug:
                 self.draw_debug(s)
+            if self.practice:
+                button((30, 645, 260, 46), f"Dummy / {self.match.dummy.mode}", "dummy_mode")
             button((1055,645,170,46),"Pause","pause")
         elif state == State.RESULTS:
             u.panel(s,(285,75,710,570))
@@ -342,6 +370,8 @@ class Game:
             button((350,476,280,42),f"Mute / {'ON' if self.audio.muted else 'OFF'}","mute")
             button((640,476,290,42),"Controls","controls")
             button((350,565,280,46),"Back","back")
+            if self.settings_message:
+                label(self.settings_message, (650, 565), 16, PINK)
         elif state == State.CONTROLS:
             u.panel(s,(310,35,660,650))
             label("CONTROLS",(350,55),38,CYAN)
@@ -451,7 +481,7 @@ class Game:
             self.ui.label(surface,line,(30,125+i*26),18,CYAN)
 
     def run(self):
-        self.match.intro = True
+        self.intro_enabled = True
         self.audio.start_music(self.settings.master_volume * self.settings.music_volume)
         try:
             while self.running:

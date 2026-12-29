@@ -6,6 +6,7 @@ from ai.opponent import Command, Observation, RuleOpponent
 from fighters.characters import FIGHTERS
 from fighters.physics import Fighter, resolve_pair
 from game.combat import Action, Combat, CombatPhase, resolve_hits
+from game.practice import PracticeDummy
 
 LEFT_BOUND = 90
 RIGHT_BOUND = 1190
@@ -32,11 +33,12 @@ class Statistics:
 
 class Match:
     def __init__(self, selected=0, difficulty="Normal", seed=0, ai_enabled=False, intro=False,
-                 ai_mode="Classic", learner=None):
+                 ai_mode="Classic", learner=None, practice=False):
         self.observer = None
         self.difficulty, self.seed = difficulty, seed
         self.ai_enabled, self.intro = ai_enabled, intro
         self.ai_mode, self.learner = ai_mode, learner
+        self.practice = practice
         self.reset(selected)
 
     @property
@@ -67,6 +69,7 @@ class Match:
             fighter.movement = replace(fighter.movement, speed=fighter.movement.speed * fighter.spec.speed_scale,
                                        acceleration=2800, braking=3600)
         self.combatants = [Combat(), Combat()]
+        self.dummy = PracticeDummy() if self.practice else None
         self.previous_positions = [(f.x, f.elevation) for f in self.fighters]
         self.remaining = ROUND_SECONDS
         self.phase = MatchPhase.COUNTDOWN if self.intro else MatchPhase.FIGHT
@@ -128,11 +131,13 @@ class Match:
                     self.round_number += 1
                     self.start_round()
             return
-        self.remaining = max(0, self.remaining-dt)
+        if not self.practice:
+            self.remaining = max(0, self.remaining-dt)
         self.previous_positions = [(f.x, f.elevation) for f in self.fighters]
         decision = (self.observer and self.ai_enabled and getattr(self.ai, "until_sample", 1) <= 0
                     and getattr(self.ai, "pending", None) is None)
-        other = self.ai.update(dt, self.observation(1)) if self.ai_enabled else Command()
+        other = (self.dummy.update(dt, self.observation(1)) if self.practice else
+                 self.ai.update(dt, self.observation(1)) if self.ai_enabled else Command())
         stamina_before = [f.stamina for f in self.fighters] if self.observer else None
         commands = (command, other)
         activations = [None, None]
@@ -154,7 +159,10 @@ class Match:
                 fighter.x += combat.dodge_direction * 370 * dt
             fighter.x += combat.push * dt
             combat.push *= max(0, 1-10*dt)
+        dummy_x = self.opponent.x
         resolve_pair(*self.fighters, LEFT_BOUND, RIGHT_BOUND)
+        if self.practice:
+            self.opponent.x = dummy_x
         self.player.face(self.opponent)
         self.opponent.face(self.player)
         if self.observer:
@@ -167,6 +175,9 @@ class Match:
                         and box.overlaps(hurtbox(self.fighters[1-i]))):
                     evaded.append(i)
         events = resolve_hits(self.fighters, self.combatants)
+        if self.practice:
+            self.combatants[1].push = 0
+            self.opponent.stamina = 100
         if self.observer:
             spent = [max(0, old-f.stamina) for old, f in zip(stamina_before, self.fighters)]
             self.observer.step(self, dt, activations, events, attack_types, spent, evaded, decision)
@@ -184,6 +195,12 @@ class Match:
                 self.stats[event.attacker].attacks += 1
             else:
                 self.stats[event.defender].blocks += 1
+        if self.practice:
+            for i, fighter in enumerate(self.fighters):
+                if fighter.health <= 0:
+                    fighter.health = fighter.stamina = 100
+                    self.combatants[i] = Combat()
+            return
         if min(f.health for f in self.fighters) <= 0 or self.remaining <= 1e-8:
             self.remaining = max(0, self.remaining) if self.remaining > 1e-8 else 0
             self.end_round()

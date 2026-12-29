@@ -22,7 +22,7 @@ class Navigation:
         self.settings_return = State.MENU
 
     def dispatch(self, action):
-        if action == "play":
+        if action in ("play", "practice"):
             self.state = State.SELECT
         elif action == "help":
             self.state = State.HELP
