@@ -27,6 +27,10 @@ class Game:
         self.settings = Settings.load()
         self.sync_audio()
         self.input_buffer = InputBuffer()
+        self.pressed_keys = set()
+        self.block_grace = 0.0
+        self.combat_notice = ""
+        self.notice_left = 0.0
         self.binding = None
         self.binding_message = ""
         self.focus = -1
@@ -143,6 +147,9 @@ class Game:
             self.settings.save()
         if self.nav.state != State.ARENA or action in ("confirm", "restart", "resume"):
             self.input_buffer.clear()
+            self.pressed_keys.clear()
+            self.block_grace = 0
+            self.combat_notice, self.notice_left = "", 0
             self.jump_requested = False
         if action != "bind_" and self.nav.state != State.CONTROLS:
             self.binding = None
@@ -166,6 +173,12 @@ class Game:
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 self.running = False
+            elif event.type == pygame.KEYUP:
+                self.pressed_keys.discard(event.key)
+            elif event.type == pygame.WINDOWFOCUSLOST:
+                self.pressed_keys.clear()
+                self.input_buffer.clear()
+                self.block_grace = 0
             elif event.type == pygame.KEYDOWN:
                 if self.binding:
                     if event.key == pygame.K_ESCAPE:
@@ -184,6 +197,11 @@ class Game:
                     else:
                         self.action("back")
                 elif self.nav.state == State.ARENA:
+                    if event.key in self.pressed_keys:
+                        continue
+                    self.pressed_keys.add(event.key)
+                    if event.key == self.key_code("block"):
+                        self.block_grace = .12
                     if event.key == self.key_code("jump") or (event.key == pygame.K_UP and self.settings.keys["jump"] == "w"):
                         self.jump_requested = True
                     for name, action in (("light", Action.LIGHT), ("heavy", Action.HEAVY),
@@ -258,6 +276,8 @@ class Game:
         elif state == State.ARENA:
             self.arena.draw(s,self.city,self.match,self.settings.scanlines,u)
             self.hud.draw(s,self.match)
+            if self.notice_left > 0:
+                label(self.combat_notice, (450, 610), 20, PINK)
             label(f"AI / {self.match.active_mode}", (790, 112), 16, CYAN)
             if self.match.active_mode != self.match.ai_mode:
                 label("Model unavailable", (950, 112), 16, PINK)
@@ -347,11 +367,22 @@ class Game:
         left = keys[self.key_code("left")] or (self.settings.keys["left"] == "a" and keys[pygame.K_LEFT])
         right = keys[self.key_code("right")] or (self.settings.keys["right"] == "d" and keys[pygame.K_RIGHT])
         crouch = keys[self.key_code("crouch")] or (self.settings.keys["crouch"] == "s" and keys[pygame.K_DOWN])
-        action = Action.NONE
-        if self.match.accumulator + dt >= 1/120:
-            action = self.input_buffer.consume(dt, self.match.combatants[0], self.match.player,
-                                               keys[self.key_code("block")])
-        self.match.update(dt, int(bool(right))-int(bool(left)), self.jump_requested, crouch, action, edge_actions=True)
+        blocking = bool(keys[self.key_code("block")])
+
+        def next_action():
+            if self.match.phase != MatchPhase.FIGHT:
+                self.input_buffer.clear()
+                return Action.NONE
+            guard = blocking or self.block_grace > 0
+            self.block_grace = max(0, self.block_grace-1/120)
+            return self.input_buffer.consume(1/120, self.match.combatants[0], self.match.player, guard)
+
+        steps = self.match.update(dt, int(bool(right))-int(bool(left)), self.jump_requested, crouch,
+                                  input_source=next_action)
+        self.notice_left = max(0, self.notice_left-dt)
+        notice = self.input_buffer.pop_notice()
+        if notice:
+            self.combat_notice, self.notice_left = notice, 1.3
         audio_state = (self.match.phase, tuple((c.phase,c.attack) for c in self.match.combatants))
         if audio_state != self.last_audio_state:
             if self.match.phase == MatchPhase.COUNTDOWN:
@@ -374,7 +405,8 @@ class Game:
         if self.match.phase == MatchPhase.FINISHED:
             self.finish_telemetry(True)
             self.nav.state = State.RESULTS
-        self.jump_requested = False
+        if steps:
+            self.jump_requested = False
 
     def draw_debug(self, surface):
         from game.combat import ATTACKS, hurtbox

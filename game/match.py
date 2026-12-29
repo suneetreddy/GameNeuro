@@ -188,12 +188,18 @@ class Match:
             self.remaining = max(0, self.remaining) if self.remaining > 1e-8 else 0
             self.end_round()
 
-    def update(self, dt, direction=0, jump=False, crouch=False, action=Action.NONE, edge_actions=False):
+    def update(self, dt, direction=0, jump=False, crouch=False, action=Action.NONE, edge_actions=False,
+               input_source=None):
         if dt <= 0:
             return
         self.accumulator += dt
         command = Command(direction, jump, crouch, action)
+        steps = 0
         while self.accumulator + 1e-10 >= STEP:
+            if input_source is not None:
+                command = replace(command, action=input_source())
             self.step(STEP, command)
+            steps += 1
             self.accumulator -= STEP
             command = Command(direction, False, crouch, Action.NONE if edge_actions and action != Action.BLOCK else action)
+        return steps
