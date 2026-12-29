@@ -1,6 +1,7 @@
 """Completed match persistence through the dashboard, using an isolated database."""
 from collections import defaultdict
 from pathlib import Path
+import sqlite3
 
 import pygame
 
@@ -41,6 +42,30 @@ def test_completed_match_reaches_history(tmp_path):
         game.action("analytics_tab1")
         game.draw(1/60)
         assert game.dashboard.data[0].iloc[0].id == history.iloc[0].id
+    finally:
+        game.collector = None
+        pygame.quit()
+
+
+def test_failed_save_can_be_retried_without_duplicates(monkeypatch):
+    game = Game()
+    try:
+        game.action("play")
+        game.action("confirm")
+        original = Database.save
+
+        def unavailable(*args, **kwargs):
+            raise sqlite3.OperationalError("storage unavailable")
+
+        monkeypatch.setattr(Database, "save", unavailable)
+        game.finish_telemetry(False)
+        assert game.pending_saves
+        assert "failed" in game.analytics_message
+        monkeypatch.setattr(Database, "save", original)
+        game.action("retry_analytics")
+        game.action("retry_analytics")
+        assert not game.pending_saves
+        assert len(processor.load_table("matches", Database())) == 1
     finally:
         game.collector = None
         pygame.quit()

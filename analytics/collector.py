@@ -103,7 +103,7 @@ class Collector:
         if ko:
             self.events["knockout"] += 1
 
-    def save(self, database, match, completed):
+    def snapshot(self, match, completed):
         rows = []
         for name, c in zip(self.fighters, self.counts):
             rows.append((name, c["light"], c["heavy"], c["special"], c["hits"], c["blocked"],
@@ -112,8 +112,9 @@ class Collector:
         c = self.counts[0]
         attacks = sum(c[a.value] for a in ATTACK_NAMES)
         style = classify(c, self.moves)
-        self.events["match_complete" if completed else "match_abandoned"] += 1
-        self.events["missed_attack"] = max(0, attacks - c["hits"] - c["blocked"])
+        events = self.events.copy()
+        events["match_complete" if completed else "match_abandoned"] = 1
+        events["missed_attack"] = max(0, attacks - c["hits"] - c["blocked"])
         summary = (style, attacks, c["block"] + c["dodge"], self.moves["toward"],
                    self.moves["away"], self.moves["still"],
                    self.repeated)
@@ -122,4 +123,7 @@ class Collector:
                   if completed else None, match.wins[0], match.wins[1],
                   sum(r[2] == "draw" for r in self.rounds), VERSION, self.model_id,
                   "completed" if completed else "abandoned")
-        return database.save(record, rows, self.rounds, summary, self.samples, self.events)
+        return record, rows, self.rounds.copy(), summary, self.samples.copy(), events
+
+    def save(self, database, match, completed):
+        return database.save(*self.snapshot(match, completed))

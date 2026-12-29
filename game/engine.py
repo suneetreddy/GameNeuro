@@ -45,6 +45,7 @@ class Game:
         self.arena = ArenaScene()
         self.match = Match(ai_enabled=True)
         self.collector = None
+        self.pending_saves = {}
         self.analytics_message = ""
         self.difficulty = "Normal"
         self.ai_mode = "Classic"
@@ -93,6 +94,8 @@ class Game:
             self.audio.play("menu")
         if action == "exit":
             self.running = False
+        elif action == "retry_analytics":
+            self.retry_analytics()
         elif action and action.startswith("analytics_"):
             self.dashboard.action(action)
         elif action == "fullscreen":
@@ -158,16 +161,22 @@ class Game:
     def finish_telemetry(self, completed):
         if not self.collector:
             return
+        snapshot = self.collector.snapshot(self.match, completed)
+        self.pending_saves[snapshot[0][0]] = snapshot
+        self.match.observer = None
+        self.collector = None
+        self.retry_analytics()
+
+    def retry_analytics(self):
         from analytics.database import Database
-        try:
-            self.collector.save(Database(), self.match, completed)
-            self.analytics_message = "Match analytics saved"
-        except (OSError, sqlite3.Error, ValueError) as exc:
-            self.analytics_message = f"Analytics unavailable: {exc}"
-            print(self.analytics_message)
-        finally:
-            self.match.observer = None
-            self.collector = None
+        for match_id, snapshot in list(self.pending_saves.items()):
+            try:
+                Database().save(*snapshot)
+                del self.pending_saves[match_id]
+            except (OSError, sqlite3.Error, ValueError) as exc:
+                print(f"Analytics save failed: {exc}")
+        self.analytics_message = ("Analytics save failed. Retry available." if self.pending_saves
+                                  else "Match analytics saved")
 
     def events(self):
         for event in pygame.event.get():
@@ -253,6 +262,8 @@ class Game:
                 button((98,342+i*48,395,42),title,act)
         elif state == State.ANALYTICS:
             self.dashboard.draw(s, u, dt)
+            if self.pending_saves:
+                button((955, 40, 265, 42), "Retry pending saves", "retry_analytics")
         elif state == State.SELECT:
             label("02 / FIGHTER SELECT", (65,38), 30, CYAN)
             for i,spec in enumerate(FIGHTERS):
@@ -308,6 +319,9 @@ class Game:
                      f"Hits / blocks / dodges  {stat.attacks} / {stat.blocks} / {stat.dodges}")
             for i,line in enumerate(lines):
                 label(line,(325,215+i*43),20,SILVER)
+            if self.pending_saves:
+                button((705, 112, 270, 42), "Retry save", "retry_analytics")
+                label("Analytics save failed", (325, 374), 16, PINK)
             for i,(title,act) in enumerate((("Rematch","restart"),("Change Fighter","play"),("Main Menu","menu"))):
                 button((325,398+i*65,620,52),title,act)
         elif state == State.PAUSE:

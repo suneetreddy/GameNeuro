@@ -60,7 +60,8 @@ class Database:
         """Atomically insert a snapshot. A repeated ID leaves the original intact."""
         self.initialize()
         with closing(self.connect()) as conn, conn:
-            cursor = conn.execute("INSERT OR IGNORE INTO matches VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", match)
+            cursor = conn.execute("INSERT INTO matches VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
+                                  "ON CONFLICT(id) DO NOTHING", match)
             if not cursor.rowcount:
                 return False
             conn.executemany("INSERT INTO combat VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
